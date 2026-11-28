@@ -2,6 +2,10 @@
 
 Same Spot is a native Android camera app for recreating a photo from the same viewpoint. Choose a reference, align its translucent overlay with the live camera, then take a new photo and swipe between the two.
 
+<a href="../images/same-spot-compare.png"><img src="../images/same-spot-compare.png" alt="Same Spot comparing the sepia and color views of the bundled Valencia street corner on Android" width="640"></a>
+
+The screenshot shows **Try the sample** on an Android emulator. [View the JPEG produced by Share pair](../images/same-spot-pair.jpg).
+
 ## Build and run
 
 From the repository root, with a phone or emulator connected, run:

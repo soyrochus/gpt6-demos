@@ -2,11 +2,11 @@
 
 Case studies in building software with OpenAI models
 
-> **Draft for author review — updated 18 November 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
+> **Draft for author review — updated 28 November 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
 
 ## What this collection is exploring
 
-The applications in this repository explore how far AI-assisted development can go across different kinds of software: interactive simulations, native desktop applications, creative tools, and applications that call models themselves.
+The applications in this repository explore how far AI-assisted development can go across different kinds of software: interactive simulations, native desktop and Android applications, creative tools, and applications that call models themselves.
 
 The finished applications are one part of that story. Another is the work needed to make them useful: defining behavior, connecting subsystems, checking results, refining interactions, and dealing with failures. A convincing demonstration should make enough of that process visible for another builder to learn from it.
 
@@ -14,6 +14,7 @@ Each project tests a different part of software development.
 
 | Case study | Engineering focus | AI use while running the application |
 | --- | --- | --- |
+| Same Spot | Keeping a reference photo, live camera preview, and saved shot in the same frame | Capture and comparison run on the device. The two sample images were generated in advance. |
 | Wyang | Animating a still photograph and keeping it playing behind desktop icons on macOS and GNOME | Optional OpenAI image edits create still variations. Animation runs locally. |
 | Temblor | Reproducing Quake III movement and running a full bot match on an existing OpenArena map | The bot runs locally in Rust/Wasm |
 | Dipper | Transforming real astronomical catalogues and checking the view against independent ephemerides | Runs locally in the browser |
@@ -24,6 +25,12 @@ Each project tests a different part of software development.
 | Assemblavatar | Generating executable modelling code, inspecting rendered results, and managing refinement | GPT-6 Astra generates and evaluates models; handwritten examples and manual source builds work without an API key |
 
 The repository presents these applications as demonstrations of GPT6-assisted software development. Exact development-model attribution, original prompts, elapsed effort, and the division of human and agent work still need to be supplied for Digital Logic Laboratory, NotAVirus, and Assemblavatar. Assemblavatar's documented runtime model is a separate fact from the models used to build the application.
+
+## Same Spot
+
+A balcony rail gives a photographer a precise edge to line up. If the camera silently crops the saved shot differently from the preview, the rail jumps when the photographer opens the comparison. Same Spot uses the reference photo’s proportions to size the frame in Jetpack Compose. CameraX shares one viewport between preview and capture, and the comparison divider reveals the two pictures without moving them. [Framing specification](./same-spot/specs/001-spec-same-spot.md#framing-contract)
+
+The bundled sample uses two ImageGen views of a fictional Valencia street corner. It lets visitors try the divider offline and export both full frames as one JPEG. The project records five passing instrumentation tests on an API 37 emulator, including opening the exported JPEG in a separate app. Checking the saved framing against a real phone’s camera preview remains a separate acceptance test. [Sample artwork and verification](./same-spot/README.md#verification-and-sample-artwork)
 
 ## Wyang
 

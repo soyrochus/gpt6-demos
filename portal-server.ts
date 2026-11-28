@@ -1,4 +1,5 @@
 // Serve only the two portals and their assets, never the repository's source files.
+import { lstat } from "node:fs/promises";
 import { resolve } from "node:path";
 
 const root = import.meta.dir;
@@ -9,28 +10,10 @@ const assets = new Map([
   ["/portal/index.html", "portal/index.html"],
   ["/portal/portal.css", "portal/portal.css"],
   ["/portal/portal.js", "portal/portal.js"],
-  ...[
-    "edificio-europa.png",
-    "infinicave.png",
-    "tonada.png",
-    "tarot-spread.png",
-    "orbital-mechanics.png",
-    "digital-logic laboratory.png",
-    "flip-slop.png",
-    "codexcanvas.png",
-    "assemblavatar.png",
-    "one-more-match.png",
-    "not-a-virus.png",
-    "tracework.png",
-    "dmt-experience.png",
-    "fuel-left.png",
-    "dipper.png",
-    "temblor.png",
-    "temblor-atrium.png",
-    "wayang.jpg",
-    "wayang-harbor.mp4",
-  ].map((name) => [`/images/${name}`, `images/${name}`]),
 ]);
+// Gallery HTML is read on each request. Resolve its media the same way so
+// adding a screenshot while the launcher is running makes it available immediately.
+const galleryMedia = /^\/images\/[a-z0-9][a-z0-9 _.-]*\.(?:png|jpe?g|mp4)$/i;
 
 const demoCount = 15;
 export function validateBasePort(port: number): number {
@@ -80,10 +63,12 @@ export async function servePortal(request: Request, basePort = Number(process.en
   if (pathname === "/portal") {
     return new Response(null, { status: 308, headers: { Location: "/portal/" } });
   }
-  const asset = assets.get(pathname);
+  const asset = assets.get(pathname) ?? (galleryMedia.test(pathname) ? pathname.slice(1) : undefined);
   if (!asset) return new Response("Not found", { status: 404 });
-  const file = Bun.file(resolve(root, asset));
-  if (!(await file.exists())) return new Response("Not found", { status: 404 });
+  const path = resolve(root, asset);
+  const stat = await lstat(path).catch(() => null);
+  if (!stat?.isFile()) return new Response("Not found", { status: 404 });
+  const file = Bun.file(path);
   if (asset.endsWith(".html") && request.method === "GET") return portalHtml(file, basePort);
   return new Response(request.method === "HEAD" ? null : file, {
     headers: { "Content-Type": file.type, "Cache-Control": "no-cache" },
