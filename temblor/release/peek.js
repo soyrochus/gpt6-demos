@@ -87,7 +87,8 @@ export class PeekMap {
     }
     this.offsets = engine.peek_offsets();
     this.state = state;
-    this.center = state.pos.map((v, i) => (v + state.bot[i]) / 2);
+    this.center = state.bot ? state.pos.map((v, i) => (v + state.bot[i]) / 2) : [...state.pos];
+    this.bot.hidden = !state.bot;
     this.angle = -0.88;
     this.tilt = 0.72;
     this.zoom = 1;
@@ -103,7 +104,7 @@ export class PeekMap {
     const st = Math.sin(this.tilt),
       ct = Math.cos(this.tilt);
     const reach =
-      Math.hypot(...state.pos.map((v, i) => v - state.bot[i])) / 2 + 550;
+      550 + (state.bot ? Math.hypot(...state.pos.map((v, i) => v - state.bot[i])) / 2 : 0);
     let left = -145,
       right = 145,
       top = -110,
@@ -116,7 +117,7 @@ export class PeekMap {
       top = Math.min(top, v);
       bottom = Math.max(bottom, v);
     };
-    for (const pos of [state.pos, state.bot]) {
+    for (const pos of [state.pos, state.bot].filter(Boolean)) {
       include(pos[0] - center[0], pos[1] - center[1], pos[2] - center[2]);
     }
     for (let k = 0; k < mesh.length; k += stride) {
@@ -199,7 +200,7 @@ export class PeekMap {
       depth[i] = (projected[j + 2] + projected[j + 5] + projected[j + 8]) / 3;
     }
     order.sort((a, b) => depth[a] - depth[b]);
-    const top = Math.max(state.pos[2], state.bot[2]) + 65;
+    const top = Math.max(state.pos[2], state.bot?.[2] ?? state.pos[2]) + 65;
     ctx.lineWidth = 0.85;
     for (const i of order) {
       const k = i * stride,
@@ -264,11 +265,12 @@ export class PeekMap {
       el.style.transform = `translate(${p[0]}px,${p[1]}px)`;
       return p;
     };
-    const player = place(this.you, state.pos),
-      opponent = place(this.bot, state.bot);
+    const player = place(this.you, state.pos);
     const yaw = state.yaw - this.angle;
     const angle = Math.atan2(Math.cos(yaw) * st, Math.sin(yaw));
     this.you.firstElementChild.style.transform = `rotate(${angle}rad)`;
+    if (!state.bot) return;
+    const opponent = place(this.bot, state.bot);
     this.bot.lastElementChild.style.top =
       Math.abs(player[0] - opponent[0]) < 62 &&
       Math.abs(player[1] - opponent[1]) < 25

@@ -7,6 +7,7 @@ use crate::{
 use glam::{Vec2, Vec3};
 use std::collections::{BTreeMap, BinaryHeap};
 const CELL: f32 = 48.;
+#[derive(Default)]
 pub struct Nav {
     pub points: Vec<Vec3>,
     edges: Vec<Vec<usize>>,

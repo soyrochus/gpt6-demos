@@ -17,6 +17,7 @@ pub struct Audio {
     ambient: Vec<Voice>,
     cues: Vec<Voice>,
 }
+#[derive(Default)]
 pub struct Ambience(Vec<Voice>);
 impl Audio {
     pub fn new() -> Result<Self, String> {

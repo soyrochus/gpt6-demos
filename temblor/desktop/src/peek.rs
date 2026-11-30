@@ -58,7 +58,7 @@ impl Peek {
         self.tilt = self.tilt.clamp(0.15, 1.47);
         self.zoom = self.zoom.clamp(0.22, 6.);
         let actors = &s.game.actors;
-        let center = (actors[0].body.pos + actors[1].body.pos) * 0.5;
+        let center = actors.iter().map(|a| a.body.pos).sum::<Vec3>() / actors.len() as f32;
         let (sa, ca) = self.angle.sin_cos();
         let (st, ct) = self.tilt.sin_cos();
         let project = |p: Vec3| {
@@ -81,7 +81,11 @@ impl Peek {
         let painter = ui.painter_at(rect);
         painter.rect_filled(rect, 3., Color32::from_rgb(17, 23, 23));
         let mut faces = Vec::new();
-        let top = actors[0].body.pos.z.max(actors[1].body.pos.z) + 65.;
+        let top = actors
+            .iter()
+            .map(|a| a.body.pos.z)
+            .fold(f32::NEG_INFINITY, f32::max)
+            + 65.;
         for tri in s.scene.peek_mesh.as_chunks::<14>().0 {
             let normal = Vec3::from_slice(&tri[9..12]);
             if (ca * normal.x + sa * normal.y) * ct + normal.z * st < -0.05 {

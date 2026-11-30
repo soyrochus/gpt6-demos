@@ -11,6 +11,13 @@ const lobbyLevel = $("lobbyLevel"), controlsLevel = $("controlsLevel");
 controlsLevel.replaceChildren(...Array.from(lobbyLevel.options, option => option.cloneNode(true)));
 lobbyLevel.value = controlsLevel.value = "3";
 for (const select of [lobbyLevel, controlsLevel]) {
+  // macOS native selects do not consistently map Home and End to options.
+  select.addEventListener("keydown", e => {
+    if (e.key !== "Home" && e.key !== "End") return;
+    e.preventDefault();
+    select.selectedIndex = e.key === "Home" ? 0 : select.options.length - 1;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
   select.addEventListener("change", () => {
     lobbyLevel.value = controlsLevel.value = select.value;
   });
@@ -81,6 +88,22 @@ function clearInput() {
   choice = 0;
   $("board").hidden = true;
 }
+const wandering = () => $("mode").value === "wander";
+function showMode() {
+  $("modeRow").hidden = hasMap;
+  $("leave").hidden = !hasMap;
+  for (const el of [lobbyLevel.parentElement, controlsLevel.parentElement, ...document.querySelectorAll("[data-combat]")]) {
+    el.hidden = wandering();
+  }
+  $("enter").textContent = wandering() ? "Wander selected map" : "Play selected map";
+  if (!hasMap) {
+    $("title").textContent = "Temblor";
+    $("play").firstChild.textContent = wandering() ? "Wander " : "Play ";
+    $("subtitle").textContent = wandering() ? "Trial by Error  /  Solo exploration" : "Trial by Error  /  One on one  /  First to five";
+  }
+}
+$("mode").onchange = showMode;
+showMode();
 function pause(message = "Click Resume to capture the mouse.") {
   if (active && state?.winner == null) engine.release_controls();
   active = false;
@@ -97,7 +120,7 @@ function pause(message = "Click Resume to capture the mouse.") {
         ? "You win"
         : "Bot wins"
       : "Paused";
-    $("subtitle").textContent = ended
+    $("subtitle").textContent = wandering() ? named() + "  /  Wander" : ended
       ? named() + "  /  Final score " + state.scores.join(" – ")
       : named() + "  /  " + state.scores.join(" – ");
     $("play").firstChild.textContent = ended ? "Rematch " : "Resume ";
@@ -130,12 +153,12 @@ function resetPresentation() {
   $("reticle").classList.remove("hit");
 }
 function begin() {
-  engine.set_bot_level(Number(lobbyLevel.value));
+  if (!wandering()) engine.set_bot_level(Number(lobbyLevel.value));
   active = true;
   clearInput();
   last = simWall = performance.now();
   $("menu").hidden = true;
-  $("hud").hidden = false;
+  $("hud").hidden = wandering();
   $("mapname").textContent = named();
   state = JSON.parse(engine.snapshot());
   drawHUD();
@@ -176,13 +199,15 @@ async function play(local = false) {
       }
       const speakers = JSON.parse(pack.speakers(name));
       const sounds = await audio.prepare(speakers, pack);
-      info = JSON.parse(engine.load(pack, await actors(), name, seed));
+      info = JSON.parse(wandering() ? engine.load_wander(pack, name, seed) : engine.load(pack, await actors(), name, seed));
       info.speakers = speakers;
       peek.clear();
       $("peekButton").disabled = false;
       $("details").hidden = false;
       audio.replace(sounds);
       hasMap = true;
+      state = JSON.parse(engine.snapshot());
+      showMode();
       resetPresentation();
       if (local) {
         pending = null;
@@ -209,6 +234,19 @@ async function play(local = false) {
     $("enter").disabled = !pending;
   }
 }
+$("leave").onclick = () => {
+  engine.leave();
+  hasMap = false;
+  state = info = null;
+  peek.clear();
+  audio.replace([]);
+  resetPresentation();
+  $("details").hidden = true;
+  $("peekButton").disabled = true;
+  $("menu").classList.remove("paused");
+  showMode();
+  status("");
+};
 $("details").onclick = () => {
   $("inventoryText").textContent = JSON.stringify(info, null, 2);
   $("inventory").showModal();
@@ -331,7 +369,7 @@ addEventListener("keydown", (e) => {
     pause();
     return;
   }
-  if (e.code === "Tab") $("board").hidden = false;
+  if (e.code === "Tab" && !wandering()) $("board").hidden = false;
   input({ key: e.code, down: true });
 });
 addEventListener("keyup", (e) => {
@@ -378,7 +416,7 @@ function step(t) {
       dx += e.dx;
       dy += e.dy;
     }
-    if (e.wheel) {
+    if (e.wheel && !wandering()) {
       const guns = state.owned.flatMap((x, i) => (x ? [i] : []));
       choice =
         guns[
@@ -401,6 +439,7 @@ function step(t) {
   if (choice && state.gun === choice) choice = 0;
 }
 function drawHUD() {
+  if (wandering()) return;
   const values = {
     hp: state.health,
     armor: state.armor,
@@ -458,7 +497,7 @@ function frame(t) {
       }
       if (events.length > 12000) events.splice(0, 6000);
       drawHUD();
-      if (state.winner !== null) pause("First to five frags.");
+      if (state.winner != null) pause("First to five frags.");
     } catch (e) {
       pause(String(e));
     }

@@ -5,7 +5,7 @@ use temblor::{
     bsp::Map,
     collision::{box_brush, Space, World},
     content::Vfs,
-    game::Game,
+    game::{Game, Mode},
     material::Palette,
     movement::{Body, Cmd},
 };
@@ -222,31 +222,33 @@ fn low_ceiling_blocks_jump_and_standing_up() {
 #[test]
 fn real_jump_pad_launches_through_touch_volume() {
     let map = Map::parse(BSP).unwrap();
-    let mut game = Game::new(&map, 1813).unwrap();
-    let trigger = map
-        .entities
-        .iter()
-        .find(|e| e["classname"] == "trigger_push")
-        .unwrap();
-    let index = trigger["model"][1..].parse::<usize>().unwrap();
-    let model = &map.models[index];
-    let xy = (model.min + model.max) * 0.5;
-    let stand = game
-        .world
-        .floor(Vec3::new(xy.x, xy.y, model.max.z + 40.), 90.)
-        .unwrap();
-    game.actors[0].body = Body::new(stand, 0.);
-    game.tick(Cmd::default());
-    assert!(game
-        .events
-        .iter()
-        .any(|e| e["kind"] == "jump pad" && e["actor"] == 0));
-    let mut apex = stand.z;
-    for _ in 0..120 {
+    for mode in [Mode::Duel, Mode::Wander] {
+        let mut game = Game::with_mode(&map, 1813, mode).unwrap();
+        let trigger = map
+            .entities
+            .iter()
+            .find(|e| e["classname"] == "trigger_push")
+            .unwrap();
+        let index = trigger["model"][1..].parse::<usize>().unwrap();
+        let model = &map.models[index];
+        let xy = (model.min + model.max) * 0.5;
+        let stand = game
+            .world
+            .floor(Vec3::new(xy.x, xy.y, model.max.z + 40.), 90.)
+            .unwrap();
+        game.actors[0].body = Body::new(stand, 0.);
         game.tick(Cmd::default());
-        apex = apex.max(game.actors[0].body.pos.z)
+        assert!(game
+            .events
+            .iter()
+            .any(|e| e["kind"] == "jump pad" && e["actor"] == 0));
+        let mut apex = stand.z;
+        for _ in 0..120 {
+            game.tick(Cmd::default());
+            apex = apex.max(game.actors[0].body.pos.z)
+        }
+        assert!(apex > stand.z + 50.);
     }
-    assert!(apex > stand.z + 50.);
 }
 
 #[test]
@@ -296,4 +298,131 @@ fn jump_crosses_gap_and_oblique_wall_slides() {
         );
     }
     assert!(body.pos.y < -40. && body.pos.dot(n) > -64. + 20.);
+}
+
+#[test]
+fn wander_loads_one_spawn_and_ignores_combat() {
+    let mut map = Map::parse(BSP).unwrap();
+    let mut seen = false;
+    map.entities.retain(|e| {
+        if e["classname"] == "info_player_deathmatch" {
+            return !std::mem::replace(&mut seen, true);
+        }
+        true
+    });
+    // With no floor faces a navigation graph cannot be generated. The solid
+    // floor brushes still provide everything the walker needs.
+    map.models[0].faces = 0..0;
+    let mut game = Game::with_mode(&map, 1813, Mode::Wander).unwrap();
+    let spawn = game.actors[0].body.pos;
+    for i in 0..250 {
+        game.input(1., 0., 0.001, 0., 4 | u8::from(i == 5), (i % 9) + 1);
+    }
+    assert_eq!(game.time, 2000);
+    assert_eq!(game.actors.len(), 1);
+    let player = &game.actors[0];
+    assert!(player.body.pos.distance(spawn) > 1.);
+    assert_eq!((player.gun, player.score, player.hp), (0, 0, 125));
+    assert!(!player.owned.contains(&true) && player.ammo == [0; 10]);
+    assert!(game.nav.points.is_empty() && game.items.is_empty());
+    assert!(game.effects.is_empty() && game.missiles.is_empty() && game.winner.is_none());
+    assert!(game
+        .events
+        .iter()
+        .all(|e| matches!(e["kind"].as_str(), Some("jump pad" | "teleport"))));
+    game.actors[0].body.pos.z = map.models[0].min.z - 1024.;
+    game.tick(Cmd::default());
+    assert_eq!(game.actors[0].previous, spawn);
+    assert_eq!(game.actors[0].body.pos, spawn);
+    assert_eq!(game.actors[0].body.vel, Vec3::ZERO);
+    map.entities
+        .retain(|e| e["classname"] != "info_player_deathmatch");
+    assert!(Game::with_mode(&map, 1, Mode::Wander)
+        .err()
+        .unwrap()
+        .contains("one clear player spawn"));
+}
+
+#[test]
+fn wander_shares_movers_and_teleports_and_ignores_damage() {
+    use temblor::bsp::{Entity, Model};
+    fn entity(props: &[(&str, &str)]) -> Entity {
+        props
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect()
+    }
+    let mut map = Map::parse(BSP).unwrap();
+    map.brushes.clear();
+    map.models.clear();
+    let floor_min = Vec3::new(-512., -256., -64.);
+    let floor_max = Vec3::new(512., 256., 0.);
+    map.brushes.push(box_brush(floor_min, floor_max, 1));
+    for contents in [8, 16] {
+        map.brushes
+            .push(box_brush(Vec3::splat(-512.), Vec3::splat(512.), contents));
+    }
+    map.models.push(Model {
+        min: floor_min,
+        max: floor_max,
+        brushes: 0..3,
+        faces: 0..0,
+    });
+    // A lift resting flush with the floor, a horizontal door, and a trigger
+    // volume shared by the teleporter and a damage trigger.
+    for (lo, hi, contents) in [
+        ([-32., -32., 48.], [32., 32., 64.], 1),
+        ([150., -24., 0.], [180., 24., 100.], 1),
+        ([210., -24., 0.], [270., 24., 80.], 0),
+    ] {
+        let (min, max) = (Vec3::from(lo), Vec3::from(hi));
+        let i = map.brushes.len();
+        map.brushes.push(box_brush(min, max, contents));
+        map.models.push(Model {
+            min,
+            max,
+            brushes: i..i + 1,
+            faces: 0..0,
+        });
+    }
+    map.entities = vec![
+        entity(&[("classname", "info_player_start"), ("origin", "0 0 30")]),
+        entity(&[
+            ("classname", "func_plat"),
+            ("model", "*1"),
+            ("height", "64"),
+        ]),
+        entity(&[("classname", "func_door"), ("model", "*2"), ("angle", "90")]),
+        entity(&[("classname", "trigger_hurt"), ("model", "*3")]),
+        entity(&[
+            ("classname", "trigger_teleport"),
+            ("model", "*3"),
+            ("target", "dest"),
+        ]),
+        entity(&[
+            ("classname", "target_position"),
+            ("targetname", "dest"),
+            ("origin", "360 0 32"),
+        ]),
+    ];
+    let mut game = Game::with_mode(&map, 1, Mode::Wander).unwrap();
+    let initial = game.actors[0].body.pos;
+    for _ in 0..125 {
+        game.tick(Cmd::default());
+    }
+    assert!(game.actors[0].body.pos.z > initial.z + 60.);
+    game.actors[0].body = Body::new(Vec3::new(120., 0., 24.125), 0.);
+    for _ in 0..40 {
+        game.tick(Cmd::default());
+    }
+    assert!(game.offsets[2][1] > 20.);
+    game.actors[0].body = Body::new(Vec3::new(240., 0., 24.125), 0.);
+    game.tick(Cmd::default());
+    let a = &game.actors[0];
+    assert_eq!(a.body.pos, Vec3::new(360., 0., 33.));
+    assert_eq!(a.previous, a.body.pos);
+    assert_eq!(a.body.vel, Vec3::ZERO);
+    assert_eq!(a.hp, 125);
+    assert_eq!(game.events.len(), 1);
+    assert_eq!(game.events[0]["kind"], "teleport");
 }

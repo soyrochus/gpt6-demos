@@ -32,6 +32,9 @@
           </p>
         </div>
         <div class="actions">
+          <label class="lobby-level" id="modeRow">Mode
+            <select id="mode" autocomplete="off"><option value="duel" selected>Duel</option><option value="wander">Wander</option></select>
+          </label>
           <button id="play" class="primary" disabled>
             Play <i aria-hidden="true"></i></button
           >
@@ -47,7 +50,7 @@
           </label>
           <button id="import">Load local game files</button
           ><button id="help">Controls</button
-          ><button id="details" hidden>Map details</button>
+          ><button id="leave" hidden>Return to lobby</button><button id="details" hidden>Map details</button>
         </div>
         <p id="status" role="status">Checking WebGPU…</p>
       </section>
@@ -70,14 +73,13 @@
       <dl>
         <dt>Move</dt>
         <dd>W A S D</dd>
-        <dt>Look / fire</dt>
-        <dd>Mouse / primary</dd>
+        <dt>Look</dt><dd>Mouse</dd>
+        <dt data-combat>Fire</dt><dd data-combat>Primary</dd>
         <dt>Jump / crouch</dt>
         <dd>Space / C</dd>
-        <dt>Weapon</dt>
-        <dd>1–9 / wheel</dd>
-        <dt>Scores / pause</dt>
-        <dd>Tab / Esc</dd>
+        <dt data-combat>Weapon</dt><dd data-combat>1–9 / wheel</dd>
+        <dt data-combat>Scores</dt><dd data-combat>Tab</dd>
+        <dt>Pause</dt><dd>Esc</dd>
       </dl>
       <button id="peekButton" type="button" disabled>Peek <kbd>P</kbd></button>
       <label>Render resolution<select id="resolution"><option value="native">Native</option><option value="performance">Performance</option></select></label>

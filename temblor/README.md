@@ -12,6 +12,12 @@ From the GPT6 Demos repository root, run `./run-all.sh` and choose **Temblor** i
 
 ![A first-person view from the upper walkway, with a grenade launcher in hand and water below the red arena banner](../images/temblor-atrium.png)
 
+### Wander alone
+
+In either lobby, choose **Wander** under **Mode**, then click **Wander** to enter *Trial by Error*. For an imported level, choose the mode first, open **Load local game files**, then click **Wander selected map**. A supported map needs one clear player spawn.
+
+Walk with **WASD**, look with the mouse, jump with **Space**, and crouch with **C**. Doors, lifts, jump pads, and teleporters work while you explore alone and unarmed. **P** opens Peek with your position, **Esc** pauses, and **Return to lobby** lets you choose another mode.
+
 ## Play on desktop
 
 From `temblor/`, run the following command to open the native window. The launcher uses the existing release binary or builds it on first use.

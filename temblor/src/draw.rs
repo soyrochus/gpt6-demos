@@ -182,21 +182,28 @@ pub fn geometry(
 ) -> (Vec<Vertex>, usize) {
     let mut v = Vec::new();
     let t = g.time as f32 * 0.001;
-    let bot = &g.actors[1];
-    let (hand, light) = actors.opponent(&mut v, bot, g.time, alpha, grid);
-    let mut muzzle = [None, None];
-    if (1..=6).contains(&bot.gun) {
-        muzzle[1] = Some(actors.weapon(&mut v, bot.gun, hand, &light, shot_age(bot, g.time)));
-    } else {
-        gun(
-            &mut Model {
-                v: &mut v,
-                center: hand.translation.into(),
-                basis: hand.matrix3.into(),
-            },
-            bot.gun,
-            0.7,
-        );
+    let (viewpoint, visible) = g
+        .actors
+        .split_first()
+        .expect("a loaded arena has a viewpoint");
+    let mut muzzle = vec![None; g.actors.len()];
+    for (index, actor) in visible.iter().enumerate() {
+        let id = index + 1;
+        let (hand, light) = actors.opponent(&mut v, actor, g.time, alpha, grid);
+        if (1..=6).contains(&actor.gun) {
+            muzzle[id] =
+                Some(actors.weapon(&mut v, actor.gun, hand, &light, shot_age(actor, g.time)));
+        } else if actor.gun != 0 {
+            gun(
+                &mut Model {
+                    v: &mut v,
+                    center: hand.translation.into(),
+                    basis: hand.matrix3.into(),
+                },
+                actor.gun,
+                0.7,
+            );
+        }
     }
     for it in &g.items {
         if it.next > g.time {
@@ -260,9 +267,9 @@ pub fn geometry(
         m.plate(Vec3::ZERO, Vec3::splat(4.), ORANGE);
         m.block(-r.vel.normalize_or_zero() * 7., Vec3::splat(4.), LIGHT)
     }
-    let a = &g.actors[0];
+    let a = viewpoint;
     let mut overlay = vec![];
-    if a.hp > 0 {
+    if a.hp > 0 && a.gun != 0 {
         let right = direction(a.body.yaw, 0.).cross(Vec3::Z);
         let up = right.cross(front);
         let basis = Mat3::from_cols(front, -right, up);

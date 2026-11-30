@@ -2,7 +2,7 @@
 use crate::{
     bsp::Map,
     content::Vfs,
-    game::Game,
+    game::{Game, Mode},
     material::Palette,
     renderer::{Renderer, Scene},
 };
@@ -14,6 +14,7 @@ pub struct Session {
     pub info: Value,
 }
 impl Session {
+    /// Load a duel with the supplied character and weapon pack.
     pub fn load(
         gpu: &Renderer,
         packs: &mut Vfs,
@@ -21,14 +22,31 @@ impl Session {
         name: &str,
         seed: u32,
     ) -> Result<Self, String> {
+        Self::create(gpu, packs, name, seed, Mode::Duel, Some(actors))
+    }
+
+    pub fn wander(gpu: &Renderer, packs: &mut Vfs, name: &str, seed: u32) -> Result<Self, String> {
+        Self::create(gpu, packs, name, seed, Mode::Wander, None)
+    }
+
+    fn create(
+        gpu: &Renderer,
+        packs: &mut Vfs,
+        name: &str,
+        seed: u32,
+        mode: Mode,
+        actors: Option<&mut Vfs>,
+    ) -> Result<Self, String> {
         let m = Map::parse(&packs.read(name)?)?;
         let mut palette = Palette::load(&m, packs)?;
-        let mut game = Game::new(&m, seed)?;
+        let mut game = Game::with_mode(&m, seed, mode)?;
         let aas = name.trim_end_matches(".bsp").to_owned() + ".aas";
-        if packs.origin(&aas).is_some() {
+        if mode == Mode::Duel && packs.origin(&aas).is_some() {
             game.areas = Some(crate::aas::Areas::parse(&packs.read(&aas)?)?);
         }
-        let assets = crate::models::Actors::load(actors, &mut palette)?;
+        let assets = actors
+            .map(|pack| crate::models::Actors::load(pack, &mut palette))
+            .transpose()?;
         let scene = gpu.upload(&m, &palette, assets)?;
         let mut info = crate::inventory::report(&m, &palette, packs, name);
         info["textureSizes"] = palette

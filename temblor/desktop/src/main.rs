@@ -10,6 +10,7 @@ use input::{Clock, Input};
 use std::{path::PathBuf, sync::Arc, time::Instant};
 use temblor::{
     content::Vfs,
+    game::Mode,
     renderer::Renderer,
     session::{self, Session},
 };
@@ -56,7 +57,7 @@ struct Desktop {
     return_to: Screen,
     clock: Clock,
     session: Option<Session>,
-    actors: Vfs,
+    actors: Option<Vfs>,
     import: Option<Import>,
     audio: Option<Audio>,
     focused: bool,
@@ -95,7 +96,6 @@ impl Desktop {
                 ui.audio_status = err;
             })
             .ok();
-        let actors = bundled("temblor-actors.pk3", ACTORS)?;
         Ok(Self {
             window,
             gpu,
@@ -107,7 +107,7 @@ impl Desktop {
             return_to: Screen::Menu,
             clock: Clock::new(),
             session: None,
-            actors,
+            actors: None,
             import: None,
             audio,
             focused: true,
@@ -157,7 +157,21 @@ impl Desktop {
                 .as_ref()
                 .map(|a| a.prepare(pack, &speakers))
                 .transpose()?;
-            let next = Session::load(&self.gpu, pack, &mut self.actors, &map, SEED)?;
+            let next = match self.ui.mode {
+                Mode::Wander => Session::wander(&self.gpu, pack, &map, SEED)?,
+                Mode::Duel => {
+                    if self.actors.is_none() {
+                        self.actors = Some(bundled("temblor-actors.pk3", ACTORS)?);
+                    }
+                    Session::load(
+                        &self.gpu,
+                        pack,
+                        self.actors.as_mut().expect("mounted actor pack"),
+                        &map,
+                        SEED,
+                    )?
+                }
+            };
             Some((next, ambience))
         } else {
             None
@@ -179,7 +193,9 @@ impl Desktop {
             game.reset();
             self.ui.reset_hud();
         }
-        game.set_bot_level(self.ui.level);
+        if game.mode == Mode::Duel {
+            game.set_bot_level(self.ui.level);
+        }
         self.clock = Clock::new();
         self.screen = Screen::Playing;
         if let Some(a) = &self.audio {
@@ -204,6 +220,14 @@ impl Desktop {
         self.ui.error.clear();
         let result = match action {
             Action::Play => self.start(Start::Play),
+            Action::Leave => {
+                self.session = None;
+                if let Some(audio) = &mut self.audio {
+                    audio.replace(Default::default());
+                }
+                self.screen = Screen::Menu;
+                Ok(())
+            }
             Action::Import => self.start(Start::Import),
             Action::ChooseFiles => self.choose_files(),
             Action::Controls => {

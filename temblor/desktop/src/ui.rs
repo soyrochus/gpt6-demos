@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 use crate::{peek::Peek, Screen};
 use egui::{self, Align2, Color32, FontId, Id, Pos2, Rect, RichText, Stroke, Ui, Vec2};
-use temblor::{game::NAMES, session::Session};
+use temblor::{
+    game::{Mode, NAMES},
+    session::Session,
+};
 
 pub const ORANGE: Color32 = Color32::from_rgb(255, 120, 70);
 const INK: Color32 = Color32::from_rgb(246, 242, 232);
@@ -19,12 +22,14 @@ pub enum Action {
     Play,
     Controls,
     ChooseFiles,
+    Leave,
     Import,
     Back,
     Peek,
 }
 pub struct Interface {
     pub level: u8,
+    pub mode: Mode,
     pub sensitivity: f32,
     pub volume: f32,
     pub error: String,
@@ -63,6 +68,7 @@ impl Interface {
         );
         Self {
             level: 3,
+            mode: Mode::Duel,
             sensitivity: 1.,
             volume: 0.65,
             error: String::new(),
@@ -116,7 +122,7 @@ impl Interface {
                     .unwrap_or("Trial by Error");
                 if screen == Screen::Playing {
                     if let Some(session) = session {
-                        self.hud(ui, rect, session, name, scores);
+                        if session.game.mode == Mode::Duel { self.hud(ui, rect, session, name, scores); }
                     }
                     return;
                 }
@@ -174,7 +180,7 @@ impl Interface {
                             action = match screen {
                                 Screen::Menu => self.menu(ui, name, session),
                                 Screen::Controls => self.controls(ui, session.is_some()),
-                                Screen::Maps => Self::map_picker(ui, maps, selected),
+                                Screen::Maps => self.map_picker(ui, maps, selected),
                                 _ => unreachable!(),
                             };
                             if !self.error.is_empty() {
@@ -189,7 +195,15 @@ impl Interface {
         action
     }
     fn menu(&mut self, ui: &mut Ui, name: &str, session: Option<&Session>) -> Option<Action> {
+        if session.is_none() {
+            ui.horizontal(|ui| {
+                ui.label("Mode");
+                ui.selectable_value(&mut self.mode, Mode::Duel, "Duel");
+                ui.selectable_value(&mut self.mode, Mode::Wander, "Wander");
+            });
+        }
         let subtitle = match session {
+            _ if self.mode == Mode::Wander => format!("{name}   /   Solo exploration"),
             Some(s) => format!(
                 "{name}   /   You {}  –  {} Bot",
                 s.game.actors[0].score, s.game.actors[1].score
@@ -198,8 +212,11 @@ impl Interface {
         };
         ui.label(RichText::new(subtitle).size(21.).color(MUTED));
         ui.add_space(10.);
-        self.level_picker(ui);
+        if self.mode == Mode::Duel {
+            self.level_picker(ui);
+        }
         let label = match session {
+            None if self.mode == Mode::Wander => "Wander",
             None => "Play",
             Some(s) if s.game.winner.is_some() => "Rematch",
             _ => "Resume",
@@ -211,6 +228,9 @@ impl Interface {
             if ui.button("Controls").clicked() {
                 return Some(Action::Controls);
             }
+            if session.is_some() && ui.button("Return to lobby").clicked() {
+                return Some(Action::Leave);
+            }
             ui.button("Load local game files")
                 .clicked()
                 .then_some(Action::ChooseFiles)
@@ -218,12 +238,19 @@ impl Interface {
         .inner
     }
     fn controls(&mut self, ui: &mut Ui, loaded: bool) -> Option<Action> {
-        self.level_picker(ui);
+        if self.mode == Mode::Duel {
+            self.level_picker(ui);
+        }
         ui.add(egui::Slider::new(&mut self.sensitivity, 0.2..=3.).text("Mouse sensitivity"));
         ui.add(egui::Slider::new(&mut self.volume, 0.0..=1.).text("Volume"));
-        ui.label("W A S D    Move       Mouse    Aim       Left click    Fire");
-        ui.label("Space    Jump       C    Crouch       1–9 / Wheel    Weapon");
-        ui.label("Tab    Scores       Esc    Pause       P    Peek");
+        if self.mode == Mode::Wander {
+            ui.label("W A S D    Move       Mouse    Look       Space    Jump");
+            ui.label("C    Crouch       Esc    Pause       P    Peek");
+        } else {
+            ui.label("W A S D    Move       Mouse    Aim       Left click    Fire");
+            ui.label("Space    Jump       C    Crouch       1–9 / Wheel    Weapon");
+            ui.label("Tab    Scores       Esc    Pause       P    Peek");
+        }
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(loaded, egui::Button::new("Peek  [P]"))
@@ -235,7 +262,7 @@ impl Interface {
         })
         .inner
     }
-    fn map_picker(ui: &mut Ui, maps: &[String], selected: &mut usize) -> Option<Action> {
+    fn map_picker(&self, ui: &mut Ui, maps: &[String], selected: &mut usize) -> Option<Action> {
         ui.label("Choose a map from your selected PK3s.");
         egui::ComboBox::from_id_salt("maps")
             .width(280.)
@@ -246,7 +273,14 @@ impl Interface {
                 }
             });
         ui.horizontal_wrapped(|ui| {
-            if primary(ui, "Play selected map") {
+            if primary(
+                ui,
+                if self.mode == Mode::Wander {
+                    "Wander selected map"
+                } else {
+                    "Play selected map"
+                },
+            ) {
                 return Some(Action::Import);
             }
             if ui.button("Choose PK3 archives").clicked() {

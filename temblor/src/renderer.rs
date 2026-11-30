@@ -29,7 +29,7 @@ pub struct Renderer {
 }
 pub struct Scene {
     pub peek_mesh: Vec<f32>,
-    actors: crate::models::Actors,
+    actors: Option<crate::models::Actors>,
     lighting: crate::models::LightGrid,
     groups: Vec<wgpu::BindGroup>,
     material_group: Vec<usize>,
@@ -303,7 +303,7 @@ impl Renderer {
         &self,
         m: &Map,
         p: &Palette,
-        actors: crate::models::Actors,
+        actors: impl Into<Option<crate::models::Actors>>,
     ) -> Result<Scene, String> {
         // Only equal-sized images share an array. The layer table also handles
         // animated shader stages whose successive frames have different sizes.
@@ -452,7 +452,7 @@ impl Renderer {
         }
         Ok(Scene {
             peek_mesh: crate::peek::mesh(m, &models),
-            actors,
+            actors: actors.into(),
             lighting: crate::models::LightGrid::new(m),
             groups,
             single_actor_group: plan.material_group[first_skin..].iter().all(|&g| g == 0),
@@ -524,7 +524,11 @@ impl Renderer {
         u[16..].copy_from_slice(&eye.extend(g.time as f32 * 0.001).to_array());
         self.queue
             .write_buffer(&self.uniform, 0, bytemuck::cast_slice(&u));
-        let (v, n) = draw::geometry(g, alpha, eye, front, &s.actors, &s.lighting);
+        let (v, n) = s
+            .actors
+            .as_ref()
+            .map(|models| draw::geometry(g, alpha, eye, front, models, &s.lighting))
+            .unwrap_or_default();
         let bytes = bytemuck::cast_slice(&v);
         if bytes.len() as u64 > self.capacity {
             self.capacity = bytes.len().next_power_of_two() as u64;
@@ -537,6 +541,9 @@ impl Renderer {
         }
         self.queue.write_buffer(&self.dynamic, 0, bytes);
         for overlay in [false, true] {
+            if overlay && v.len() == n {
+                break;
+            }
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: None,
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {

@@ -3,7 +3,7 @@
 use crate::{
     bot::{choose_weapon, pickup_goal, Skill, Tracking},
     bsp::{origin, Brush, Map},
-    collision::{box_brush, clip, Hit, Space, World, PLAYER, SHOT},
+    collision::{box_brush, clip, Hit, Space, World, HULL, PLAYER, SHOT},
     movement::{direction, Body, Cmd, DT},
     nav::Nav,
 };
@@ -68,20 +68,24 @@ pub struct Actor {
 }
 impl Actor {
     fn spawn(pos: Vec3, yaw: f32, score: i32) -> Self {
-        let mut ammo = [0; 10];
-        ammo[2] = 100;
-        let mut owned = [false; 10];
-        owned[1] = true;
-        owned[2] = true;
+        let mut actor = Self::walker(pos, yaw);
+        actor.score = score;
+        actor.gun = 2;
+        actor.owned[1] = true;
+        actor.owned[2] = true;
+        actor.ammo[2] = 100;
+        actor
+    }
+    fn walker(pos: Vec3, yaw: f32) -> Self {
         Self {
             body: Body::new(pos, yaw),
             previous: pos,
             hp: 125,
             armor: 0,
-            ammo,
-            owned,
-            gun: 2,
-            score,
+            ammo: [0; 10],
+            owned: [false; 10],
+            gun: 0,
+            score: 0,
             ready: 0,
             respawn: 0,
             shot: 0,
@@ -118,7 +122,15 @@ struct Trigger {
     kind: String,
     damage: i32,
 }
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Mode {
+    #[default]
+    Duel,
+    Wander,
+}
+
 pub struct Game {
+    pub mode: Mode,
     pub world: World,
     pub nav: Nav,
     pub areas: Option<crate::aas::Areas>,
@@ -126,7 +138,7 @@ pub struct Game {
     stuck: u32,
     recovery: Vec3,
     recover_until: u32,
-    pub actors: [Actor; 2],
+    pub actors: Vec<Actor>,
     pub items: Vec<Item>,
     pub missiles: Vec<Missile>,
     pub effects: Vec<Effect>,
@@ -149,6 +161,11 @@ pub struct Game {
     fixed: Vec<Brush>,
     pub offsets: Vec<[f32; 4]>,
 }
+fn clear_spawn(space: &Space<'_>, pos: Vec3) -> bool {
+    let center = pos + Vec3::Z * 4.;
+    !space.trace(center, center, HULL).inside
+}
+
 pub(crate) fn weapon(s: &str) -> Option<usize> {
     WEAPONS
         .iter()
@@ -156,8 +173,14 @@ pub(crate) fn weapon(s: &str) -> Option<usize> {
 }
 impl Game {
     pub fn new(map: &Map, seed: u32) -> Result<Self, String> {
+        Self::with_mode(map, seed, Mode::Duel)
+    }
+    pub fn with_mode(map: &Map, seed: u32, mode: Mode) -> Result<Self, String> {
         let world = World::from_map(map);
-        let nav = Nav::generate(map, &world)?;
+        let nav = match mode {
+            Mode::Duel => Nav::generate(map, &world)?,
+            Mode::Wander => Nav::default(),
+        };
         let mut spawns = Vec::new();
         let mut items = Vec::new();
         let mut triggers = Vec::new();
@@ -180,7 +203,9 @@ impl Game {
                     ))
                 }
             }
-            if weapon(c).is_some() || c.starts_with("ammo_") || c.starts_with("item_") {
+            if mode == Mode::Duel
+                && (weapon(c).is_some() || c.starts_with("ammo_") || c.starts_with("item_"))
+            {
                 let hit = world.trace(
                     pos + Vec3::Z,
                     pos - Vec3::Z * 1024.,
@@ -205,6 +230,11 @@ impl Game {
             {
                 let brushes = map.brushes[map.models[i].brushes.clone()].to_vec();
                 if c.starts_with("trigger_") {
+                    if mode == Mode::Wander
+                        && !matches!(c.as_str(), "trigger_push" | "trigger_teleport")
+                    {
+                        continue;
+                    }
                     let dest = map
                         .entities
                         .iter()
@@ -226,10 +256,9 @@ impl Game {
                 }
             }
         }
-        if spawns.len() < 2 {
+        if mode == Mode::Duel && spawns.len() < 2 {
             return Err("Map needs at least two clear deathmatch spawns".into());
         }
-        let placeholder = Actor::spawn(spawns[0].0, 0., 0);
         let mut g = Self {
             world,
             nav,
@@ -238,7 +267,8 @@ impl Game {
             stuck: 0,
             recovery: Vec3::ZERO,
             recover_until: 0,
-            actors: [placeholder.clone(), placeholder],
+            mode,
+            actors: Vec::new(),
             items,
             missiles: vec![],
             effects: vec![],
@@ -261,6 +291,18 @@ impl Game {
             moving,
             offsets: vec![[0.; 4]; map.models.len()],
         };
+        if mode == Mode::Wander {
+            g.sync_movers();
+            let space = Space {
+                world: &g.world,
+                movers: &g.movers,
+                other: None,
+            };
+            g.spawns.retain(|(pos, _)| clear_spawn(&space, *pos));
+            if g.spawns.is_empty() {
+                return Err("Wander needs one clear player spawn".into());
+            }
+        }
         g.reset();
         Ok(g)
     }
@@ -312,11 +354,7 @@ impl Game {
     pub fn reset(&mut self) {
         self.tracking = Tracking::default();
         self.time = 0;
-        for m in &mut self.moving {
-            m.frac = 0.;
-            m.wait_until = 0
-        }
-        self.sync_movers();
+        self.reset_movers();
         self.rng = self.seed.max(1);
         self.winner = None;
         self.missiles.clear();
@@ -333,11 +371,17 @@ impl Game {
             i.next = 0
         }
         let n = self.spawns.len();
+        self.actors.clear();
         let a = (self.random() * n as f32) as usize;
+        if self.mode == Mode::Wander {
+            let (p, yaw) = self.spawns[a];
+            self.actors.push(Actor::walker(p, yaw));
+            return;
+        }
         let b = (a + 1 + (self.random() * (n - 1) as f32) as usize) % n;
         for (i, s) in [a, b].into_iter().enumerate() {
             let (p, y) = self.spawns[s];
-            self.actors[i] = Actor::spawn(p, y, 0);
+            self.actors.push(Actor::spawn(p, y, 0));
             self.event("respawn", i, p, "")
         }
     }
@@ -570,6 +614,31 @@ impl Game {
             ..Cmd::default()
         }
     }
+    fn reset_movers(&mut self) {
+        for m in &mut self.moving {
+            m.frac = 0.;
+            m.wait_until = 0;
+        }
+        self.sync_movers();
+    }
+    fn recover_walker(&mut self) {
+        let space = Space {
+            world: &self.world,
+            movers: &self.movers,
+            other: None,
+        };
+        let spawn = self
+            .spawns
+            .iter()
+            .copied()
+            .find(|(pos, _)| clear_spawn(&space, *pos));
+        let (pos, yaw) = spawn.unwrap_or_else(|| {
+            // Each retained spawn was clear with the doors and lifts at rest.
+            self.reset_movers();
+            self.spawns[0]
+        });
+        self.actors[0] = Actor::walker(pos, yaw);
+    }
     fn sync_movers(&mut self) {
         if self.moving.is_empty() {
             return;
@@ -581,7 +650,7 @@ impl Game {
         }
     }
     fn move_platforms(&mut self) {
-        let points = [0, 1].map(|i| (self.actors[i].hp > 0).then_some(self.actors[i].body.pos));
+        let points = [0, 1].map(|i| self.actors.get(i).filter(|a| a.hp > 0).map(|a| a.body.pos));
         let mut changed = false;
         for m in &mut self.moving {
             let old = m.offset();
@@ -605,6 +674,15 @@ impl Game {
         }
         self.time += 8;
         self.move_platforms();
+        if self.mode == Mode::Wander {
+            self.move_actor(0, input, None);
+            if self.actors[0].body.pos.z < self.dead_z {
+                self.recover_walker();
+            } else {
+                self.touch_triggers(0);
+            }
+            return;
+        }
         let bot = self.bot();
         for (i, c) in [input, bot].into_iter().enumerate() {
             if self.actors[i].hp <= 0 {
@@ -616,18 +694,8 @@ impl Game {
             let other = &self.actors[1 - i];
             let (min, max) = other.body.bounds();
             let other = (other.hp > 0).then(|| box_brush(min, max, PLAYER));
-            let space = Space {
-                world: &self.world,
-                movers: &self.movers,
-                other,
-            };
+            self.move_actor(i, c, other);
             let a = &mut self.actors[i];
-            a.previous = a.body.pos;
-            let liquid = self
-                .world
-                .trace(a.body.pos, a.body.pos, Vec3::ZERO, 32)
-                .inside;
-            a.body.step(c, &space, liquid);
             if c.weapon > 0
                 && c.weapon < 10
                 && c.weapon != a.gun
@@ -664,6 +732,20 @@ impl Game {
         self.advance_missiles();
         self.effects.retain(|e| e.end > self.time)
     }
+    fn move_actor(&mut self, i: usize, c: Cmd, other: Option<Brush>) {
+        let space = Space {
+            world: &self.world,
+            movers: &self.movers,
+            other,
+        };
+        let a = &mut self.actors[i];
+        a.previous = a.body.pos;
+        let liquid = self
+            .world
+            .trace(a.body.pos, a.body.pos, Vec3::ZERO, 32)
+            .inside;
+        a.body.step(c, &space, liquid);
+    }
     fn environment(&mut self, i: usize) {
         let p = self.actors[i].body.pos;
         if p.z < self.dead_z {
@@ -673,6 +755,10 @@ impl Game {
         if self.time.is_multiple_of(304) && self.world.trace(p, p, Vec3::ZERO, 8 | 16).inside {
             self.hurt(i, i, 30, Vec3::ZERO)
         }
+        self.touch_triggers(i);
+    }
+    fn touch_triggers(&mut self, i: usize) {
+        let p = self.actors[i].body.pos;
         if self.time < self.actors[i].pad {
             return;
         }
@@ -967,6 +1053,9 @@ impl Game {
     }
     pub fn snapshot(&self) -> Value {
         let a = &self.actors[0];
+        if self.mode == Mode::Wander {
+            return json!({"mode":"wander", "ms":self.time, "pos":a.body.pos.to_array(), "yaw":a.body.yaw, "pitch":a.body.pitch});
+        }
         json!({"botLevel": self.bot_level, "ms":self.time,"health":a.hp.max(0),"armor":a.armor,"ammo":a.ammo[a.gun],"gun":a.gun,"weapon":NAMES[a.gun],"owned":a.owned,"scores":[a.score,self.actors[1].score],"winner":self.winner,"pos":a.body.pos.to_array(),"yaw":a.body.yaw,"pitch":a.body.pitch,"bot":self.actors[1].body.pos.to_array(),"botHealth":self.actors[1].hp.max(0),"pain":a.pain,"visible":self.sight(a.body.eye(),self.actors[1].body.eye())})
     }
 }
@@ -985,7 +1074,7 @@ mod rules_tests {
             Vec3::new(2000., 2000., 0.),
             1,
         )]);
-        g.actors = [
+        g.actors = vec![
             Actor::spawn(Vec3::new(0., 0., 24.125), 0., 0),
             Actor::spawn(Vec3::new(180., 0., 24.125), 0., 0),
         ];

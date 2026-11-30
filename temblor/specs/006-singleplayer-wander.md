@@ -1,6 +1,6 @@
 # 006 — Single-player Wander
 
-**Status** Proposed. This mode can ship independently in the browser and native desktop clients.
+**Status** Implemented in the browser release and native desktop client. Chromium and macOS native walkthroughs are recorded below. A Linux desktop walkthrough remains open.
 
 Choose **Wander** to explore an arena alone and unarmed. The player can walk beneath a jump pad, ride it to another floor, stop to look around, and leave whenever they choose. The session has one human, no bot, no weapons, and no victory condition.
 
@@ -33,3 +33,9 @@ Let the renderer take a viewpoint and the set of visible actors. For solo Wander
 3. Import a supported map with one valid spawn and no AAS file. Enter Wander. Try a map with no valid spawn and confirm the error leaves the prior session playable.
 4. Run a recorded movement sequence with fire held and weapon keys pressed. Verify one player body, zero bots, pickups, weapons, shots, damage, or score events, and continued exploration. Inspect a frame and the pause menu in each client for combat UI or models.
 5. Return to the lobby and start a duel. Exercise level 0 Explore, then a scored duel and rematch. Run the existing movement, duel, and import regression checks. Record automated results separately from browser and desktop playthroughs.
+
+## Verification record
+
+- **Shared engine.** All 21 release-mode Rust workspace tests passed. The Wander fixtures cover a single spawn, absent navigation, weapon inputs, harmless damage volumes, a moving door, a lift carrying a stationary walker, teleport interpolation, and void recovery. The bundled jump-pad test runs in both modes. The existing recorded duel, five-frag finish, and rematch checks passed. [Runtime tests](../tests/runtime.rs)
+- **Browser.** Chromium exercised movement, Peek from play and Controls, pause and resume, a one-spawn PK3 without AAS, a rejected zero-spawn replacement, and a return to a level 0 duel. A browser route reached the bundled jump pad. Gameplay and pause captures showed the arena and Wander controls without combat elements. The existing import, Peek/rematch, and scored replay checks also passed. Run `node tests/wander.mjs` from the Temblor directory against the running release. [Browser walkthrough](../tests/wander.mjs)
+- **Native desktop.** On macOS, the release executable opened Wander from the lobby. Walking, jumping, crouching, opening and closing Peek, pausing, and returning to the lobby were exercised through the window. The gameplay view was unarmed, Peek showed one **You** marker, and the pause menu identified solo exploration. Jump-pad traversal and local import error recovery were exercised through the shared engine or browser. Linux native gameplay was not exercised during this change.

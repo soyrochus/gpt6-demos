@@ -55,6 +55,20 @@ impl Engine {
         self.session = Some(session);
         Ok(report)
     }
+    pub fn load_wander(
+        &mut self,
+        packs: &mut Packages,
+        name: &str,
+        seed: u32,
+    ) -> Result<String, String> {
+        let session = Session::wander(&self.gpu, &mut packs.0, name, seed)?;
+        let report = session.info.to_string();
+        self.session = Some(session);
+        Ok(report)
+    }
+    pub fn leave(&mut self) {
+        self.session = None;
+    }
     pub fn tick(&mut self, forward: f32, side: f32, dx: f32, dy: f32, buttons: u8, weapon: usize) {
         if let Some(s) = &mut self.session {
             s.game.input(forward, side, dx, dy, buttons, weapon);
@@ -91,7 +105,7 @@ impl Engine {
         let g = &s.game;
         let p = g.actors[0].body.pos;
         let q = glam::Vec3::new(x, y, z);
-        if !q.is_finite() {
+        if g.mode == crate::game::Mode::Wander || !q.is_finite() {
             return "[]".into();
         }
         let r = g
