@@ -46,7 +46,7 @@ The public BSP SHA-256 is `0f8cca68b7c2eecff3815dfd7c3733377eb0ab56f1461b9b71c5e
 
 `tests/route.mjs` drives a real browser from the first deathmatch start through the rocket pickup and the inline jump pad. It also exercises an unsupported adapter and a denied pointer-lock attempt followed by a successful retry. The import test reconstructs two temporary PK3s from the public fixture, checks both selection orders and verifies that errors leave the prior arena playable. The retail procedure can be run with `node tests/match.mjs --retail /path/to/baseq3`. Only that run uses the owner's archives.
 
-The browser importer and native inspector accept Quake III Arena IBSP version 46 maps by their contents. The match and movement observations above apply to the named fixtures. A complete Quake shader interpreter, third-party game-code mods, additional game types and network play are outside the current release.
+The browser importer and native inspector accept Quake III Arena IBSP version 46 maps by their contents. The match and movement observations above apply to the named fixtures. A complete Quake shader interpreter and third-party game-code mods remain outside the current release. For shared arenas, see the [multiplayer verification](#multiplayer-verification).
 
 ## Character, weapon and resolution checks
 
@@ -136,4 +136,13 @@ Verified on Ubuntu 26.04.1 x86-64 with Rust 1.100.0 on 2026-11-22. The portal ch
 
 `cargo fmt --all -- --check`, all 19 tests in `cargo test --workspace --locked`, and the release build passed. Clippy completed with warnings in the engine and replay example. To repeat the browser half of the parity check, serve the release with `./play` and run `node tests/desktop-replay.mjs`.
 
-The Linux packaging script verified the executable permission, both embedded PK3s and license files. The extracted executable's `--check-bundle` check presented the lobby and arena under Xvfb with Mesa software rendering. The remaining release checks require an Apple Silicon Mac and both downloads from a single tagged Actions run. [Desktop build workflow](../../.github/workflows/temblor.yml)
+The Linux packaging script verified the executable permission, both embedded PK3s and license files. The extracted executable's `--check-bundle` check presented the lobby and arena under Xvfb with Mesa software rendering. The offline Apple Silicon package check and the check of both downloads from one tagged Actions run remain open. [Desktop build workflow](../../.github/workflows/temblor.yml)
+
+## Multiplayer verification
+
+| Mode | Verified behavior | Reproduction |
+| --- | --- | --- |
+| Wander Together | Chromium and the macOS native window shared an unarmed arena. Checks covered movement, shared lifts, teleports, departures and rejoining. | [Wander Together verification record](../specs/007-multiplayer-wander.md#verification-record) |
+| Duel Together | Chromium and the macOS native window displayed the same winner and standings in a four-place round. Two protocol clients occupied the other places. Rematch reset the scores. The walkthrough included 80 ms of added browser delay each way. | [Duel Together verification record](../specs/008-duel-together.md#verification) |
+
+The rendered multiplayer walkthroughs ran on one Mac. The Duel Together capacity checks exercised 1, 4 and 64 places with protocol clients. A walkthrough across two physical machines remains open.

@@ -22,7 +22,7 @@ Run these commands from the `temblor/` directory.
 | Where you want to play | Browser | Native desktop |
 | --- | --- | --- |
 | **Local Duel or Wander** | Run `./play`, then open the [local single-player lobby](http://127.0.0.1:8080/). | Run `./play-native` to open the local lobby. |
-| **Shared arena on this computer** | With `./run-server.sh` running in another terminal, run `./play-client.sh` and click **Join**. | With the same server running, run `./play-native-client.sh` and click **Join**. |
+| **Shared arena on this computer** | Start the [server in your chosen mode](#host-wander-together-or-duel-together), then run `./play-client.sh` in another terminal and click **Join**. | With the same server running, run `./play-native-client.sh` and click **Join**. |
 | **Shared arena on someone else’s server** | Open the host’s HTTPS URL directly, or pass it to `./play-client.sh`. | Pass the same URL to `./play-native-client.sh`, or enter it in the native lobby. |
 
 ### Local Duel and Wander
@@ -46,9 +46,9 @@ Choose one mode and leave its server running.
 
 To join either mode on the same computer, run `./play-client.sh` for the browser or `./play-native-client.sh` for the desktop app. For a remote arena, append its URL to either command. Click **Join**. The server runs without a game window. The default [multiplayer lobby](http://127.0.0.1:3015/) is on the host computer’s loopback address. For other computers, share a reachable URL as described below.
 
-The operator selects the map, player model and capacity at startup. The default is *Trial by Error* with four places and the Major model for every player. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving and rejoining gives you a fresh player identity. Press **Ctrl+C** in the host terminal to close the arena for everyone.
+The operator selects one mode, map, player model and capacity at startup. The headless server uses no player slot. To play as the host, join with a client. The default is *Trial by Error* with four places and the Major model for every player. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving frees your place. Rejoining gives you a fresh identity and, in Duel Together, a score of zero. Press **Ctrl+C** in the host terminal to close the arena for everyone.
 
-In **Duel Together**, use the primary mouse button to fire, **1–9** to select a weapon, and **Tab** to see everyone's score. Each frag earns one point. A suicide or world death costs one. If every legal start is occupied, the server reserves your place and spawns you when one clears. During intermission, anyone can click **Rematch** to start a fresh round for everyone still connected.
+In **Duel Together**, use the primary mouse button to fire, **1–9** to select a weapon, and **Tab** to see everyone's score. Each frag earns one point. A suicide or world death costs one. If every legal start is occupied, the server reserves your place and spawns you when one clears. The winner and final standings remain visible through intermission, even if the winner leaves. Any connected player can click **Rematch** to start a fresh round for everyone.
 
 For a relocatable distribution, run `python3 scripts/package-server.py` on the target platform. Extract the archive from `target/dist/` and keep the executable beside its `release/` directory. Run this command from the extracted directory.
 
@@ -81,7 +81,7 @@ Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo ap
 
 In the local lobby, choose **Duel** and click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. Escape or switching to another window pauses the match and releases the mouse. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
 
-The Linux package has passed a local match and rematch check. Apple Silicon gameplay and the first pair of tagged downloads still await verification. [Desktop verification record](evidence/README.md#native-desktop-ui)
+The Linux package passed an offline Duel and rematch. On Apple Silicon, the native client played both shared modes with Chromium. The offline macOS package check and verification of both downloads from a single tagged build remain open. [Desktop verification record](evidence/README.md#native-desktop-ui)
 
 ### Download a tagged desktop build
 
@@ -92,7 +92,7 @@ Open a successful tagged run in [Temblor desktop builds](https://github.com/soyr
 | Linux x86-64 | `tar -xzf temblor-v1.2.3-linux-x86_64.tar.gz` | `./temblor-v1.2.3-linux-x86_64/temblor-desktop` |
 | macOS Apple Silicon | `tar -xzf temblor-v1.2.3-macos-arm64.tar.gz` | `./temblor-v1.2.3-macos-arm64/temblor-desktop` |
 
-Both archives include the executable and license notices. With a build that includes Wander Together, choose it in the lobby or run the executable with `--server https://arena.example.org/`. Linux builds target Ubuntu 24.04 and compatible distributions with GTK 3, ALSA and a Vulkan driver.
+Both archives include the executable and license notices. With a multiplayer-capable build, choose **Join server** in the local lobby or run `./temblor-desktop --server https://arena.example.org/`. The server lobby displays the mode selected by the operator. Linux builds target Ubuntu 24.04 and compatible distributions with GTK 3, ALSA and a Vulkan driver.
 
 ## Where to download free PK3 files
 
@@ -118,7 +118,7 @@ If the picker reports **No maps found**, include the PK3 that contains the level
 
 ![A blue lightning beam hits Major on the metal walkway in Trial by Error](../images/temblor.png)
 
-In **Duel**, fight one bot to five frags in **Trial by Error**. Move with WASD, aim with the mouse, fire with the primary button, jump with Space and crouch with C. Switch weapons with the number row or wheel, hold Tab for scores and press Escape to pause. In **Controls**, choose **Native** (the default) for the display’s physical resolution, or **Performance** to cap rendering at 1,280 pixels wide. Mouse sensitivity and HUD size are the same at either render resolution. Collect the rocket launcher near the starting corridor and use the pillars for cover. Both actors respawn after a frag. Click **Rematch** on the final score.
+In **Duel**, fight one bot to five frags in **Trial by Error**. Move with WASD, aim with the mouse, fire with the primary button, jump with Space and crouch with C. Switch weapons with the number row or wheel, hold Tab for scores and press Escape to pause. In **Controls**, choose **Native** (the default) for the display’s physical resolution, or **Performance** to cap rendering at 1,280 pixels wide. Mouse sensitivity and HUD size are the same at either render resolution. Collect the rocket launcher near the starting corridor and use the pillars for cover. During the round, the defeated player respawns with the starting loadout. Click **Rematch** on the final score.
 
 ### Bot level and Peek
 

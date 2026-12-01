@@ -51,7 +51,7 @@ components:
 
 ## Overview
 
-The launcher shows the arena before the player enters it. A darkened levelshot gives the title, match rules and Play button a readable left edge. During play, four small groups of information leave the opponent and crosshair in view.
+The launcher shows the arena before the player enters it. A darkened levelshot gives the title, match rules and Play button a readable left edge. During local Duel, four small groups of information leave the opponent and crosshair in view.
 
 ## Colors
 
@@ -63,7 +63,7 @@ The launcher title is heavy, italic and uppercase. The map name and match condit
 
 ## Layout
 
-The launcher distributes the identity, action group and footer down the viewport. Below 650 px the footer stacks, actions wrap more tightly and the header retains just the mark and name. In the HUD, map and time sit at top left, both scores at top right, vitals at bottom left and the current weapon and ammo at bottom right.
+The launcher distributes the identity, action group and footer down the viewport. Below 650 px the footer stacks, actions wrap more tightly and the header retains just the mark and name. In the local Duel HUD, map and time sit at top left, both scores at top right, vitals at bottom left and the current weapon and ammo at bottom right.
 
 ## Elevation & Depth
 
@@ -75,4 +75,6 @@ The slanted orange mark repeats the motion of the title. Buttons have nearly squ
 
 ## Components
 
-Play pairs its label with a right-pointing triangle. Secondary buttons open the importer, controls and map details. Keyboard focus uses a 3 px orange outline with a 5 px offset. In a match, the score strip keeps both players and the frag limit together. The health and armor plate shares a baseline with the ammunition plate.
+Play pairs its label with a right-pointing triangle. Secondary buttons open the importer, controls and map details. Keyboard focus uses a 3 px orange outline with a 5 px offset. In local Duel, the score strip keeps both players and the frag limit together. The health and armor plate shares a baseline with the ammunition plate.
+
+The shared lobby shows the server-selected mode, map, occupied places and capacity above **Join**. In Duel Together, holding **Tab** opens the full scoreboard and marks the local player. Intermission shows the final standings and **Rematch**. Wander Together keeps the exploration view clear of combat HUD elements.
