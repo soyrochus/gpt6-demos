@@ -26,7 +26,7 @@ Use this repository to try the demos, explore how they work, or build on their i
 
 ## Platform support
 
-The earlier browser demos are tested to run on **macOS and Linux**. They should also work on **Windows**, but have not been tested there. Elfspace, Fuel Left and Dipper require a browser with WebGL 2. Temblor requires desktop Chromium with hardware WebGPU. Tested configurations include macOS on an Apple M4 Pro and Ubuntu 26.04.1 on AMD Radeon Vega graphics with Vulkan enabled in Chrome 158. **NotAVirus is tested on macOS and Ubuntu**: its native macOS app requires macOS 13 or later, and its Ubuntu extension requires **GNOME Shell 50 on Wayland** (verified with GNOME 50.1 on Ubuntu 26.04.1). Follow its [platform build and run instructions](./not-a-virus/README.md). It has no browser or Windows version; other Linux desktops and GNOME versions are not supported.
+The earlier browser demos are tested to run on **macOS and Linux**. They should also work on **Windows**, but have not been tested there. Elfspace, Fuel Left and Dipper require a browser with WebGL 2. The Temblor browser client requires desktop Chromium with hardware WebGPU. Tested configurations include macOS on an Apple M4 Pro and Ubuntu 26.04.1 on AMD Radeon Vega graphics with Vulkan enabled in Chrome 158. **NotAVirus is tested on macOS and Ubuntu**: its native macOS app requires macOS 13 or later, and its Ubuntu extension requires **GNOME Shell 50 on Wayland** (verified with GNOME 50.1 on Ubuntu 26.04.1). Follow its [platform build and run instructions](./not-a-virus/README.md). It has no browser or Windows version; other Linux desktops and GNOME versions are not supported.
 
 Wyang plays animated wallpapers on **macOS** and **Ubuntu 26.04 with GNOME Shell 50 on Wayland**. You can preview the bundled harbor offline. [Wyang platform setup](./wayang/README.md#desktop-playback-and-installation)
 
@@ -305,13 +305,13 @@ Look up from anywhere on Earth. Find a star or planet, turn the clock, and watch
 
 ### Temblor — Rust-based engine for Quake III Arena maps
 
-Temblor brings Quake III Arena maps to the browser using Rust, WebAssembly, and WebGPU. Race a bot to five frags on the bundled OpenArena map *Trial by Error*. Move with WASD, aim and fire with the mouse, and collect weapons and armor as you fight. Click **Play** in desktop Chromium with WebGPU. To launch just Temblor, run `cd temblor && ./play` and open [localhost:8080](http://localhost:8080/).
+Play **Duel** against a local bot to five frags, choose **Wander** to explore alone and unarmed, or join **Wander Together** to explore with other people. All three are available in the browser and the native Linux and macOS app. The gallery opens the single-player browser lobby. For multiplayer, one person runs the standalone server and everyone joins the same arena. [Modes and launch commands](./temblor/README.md#play)
 
 **Ubuntu setup.** If Temblor reports “No WebGPU adapter,” open `chrome://flags/#enable-vulkan` in Chrome, set **Vulkan** to **Enabled**, and click **Relaunch**. Reopen Temblor and click **Play**.
 
 <a href="./temblor/README.md"><img src="./images/temblor.png" alt="A blue lightning beam hits Major on the metal walkway in Trial by Error" width="480"></a>
 
-[Source, controls and setup](./temblor/README.md) · [Engine specification](./temblor/specs/spec-quake3-engine.md) · [Test results and map compatibility](./temblor/evidence/README.md)
+[Source, controls and setup](./temblor/README.md) · [Engine specification](./temblor/specs/001-quake3-engine.md) · [Test results and map compatibility](./temblor/evidence/README.md)
 
 ---
 

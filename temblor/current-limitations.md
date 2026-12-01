@@ -1,6 +1,6 @@
 # Temblor compared with Quake III Arena
 
-Temblor 0.1.0 offers solo Wander and local, first-to-five duels on Quake III Arena maps (IBSP version 46). **Arena Gate from the Quake III Arena demo is playable** through a full match and rematch. The retail edition of the same map still awaits verification. This comparison covers the original base game (`baseq3`). [Release record](release/build.json) · [Match evidence](evidence/README.md#texture-batching)
+Temblor 0.1.0 offers local Duel and solo Wander, plus server-hosted Wander Together on Quake III Arena maps (IBSP version 46). **Arena Gate from the Quake III Arena demo is playable** through a full match and rematch. The retail edition of the same map still awaits verification. This comparison covers the original base game (`baseq3`). [Mode guide](README.md#choose-a-mode) · [Release record](release/build.json) · [Match evidence](evidence/README.md#texture-batching)
 
 ## Playing the game
 
@@ -10,7 +10,7 @@ Temblor 0.1.0 offers solo Wander and local, first-to-five duels on Quake III Are
 | Choosing a map | Temblor lists every `.bsp` level in the `maps/` folder of the PK3s you select, including community maps. When you choose a level, Temblor checks its format, looks up its assets and needs one clear spawn for Wander or two for a duel. A map can load and still use effects or game rules Temblor only partly supports. [Map picker](web/host.js) · [Shared map loader](src/session.rs) |
 | Mods that change the rules | Loading an arena brings in its layout, textures and sounds. Temblor still decides how weapons fire and how players score. If a Quake III mod includes a program that gives a weapon a new attack, Temblor cannot run that program. [Engine scope](specs/001-quake3-engine.md) |
 | Bots | The opponent can navigate, collect items and fight. Explore and the five combat levels use Temblor’s own aim, reaction and movement settings. The original roster’s individual bot personalities and chat are absent. On *The Longest Yard*, two ten-minute automated duels fell short of the five-frag limit. [Bot checks](evidence/README.md#bot-levels-and-peek) · [Demo map checks](evidence/README.md#map-discovery-and-compatibility) |
-| Items and hazards | Weapons, ammunition, armor and health pickups work. Timed power-ups such as Quad Damage and Haste, and holdable items such as the Medkit, have no gameplay effect. Swimming works, but staying underwater never causes drowning. Lava and slime share one damage rule. [Temblor gameplay](src/game.rs) · [Original items][items] · [Original environmental damage][hazards] |
+| Items and hazards | In Duel, weapons, ammunition, armor and health pickups work. Timed power-ups such as Quad Damage and Haste, and holdable items such as the Medkit, have no gameplay effect. Swimming works, but staying underwater never causes drowning. Lava and slime share one damage rule. [Temblor gameplay](src/game.rs) · [Original items][items] · [Original environmental damage][hazards] |
 | Map mechanisms | Jump pads, teleport triggers, damage triggers, sliding doors and lifts work. Buttons, trains, rotating machinery and timers lack their original behavior. Map authors can see how Temblor classified each entity in **Map details**. [Entity inventory](src/inventory.rs) · [Original map entities][entities] |
 
 ## What looks and sounds different

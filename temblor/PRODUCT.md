@@ -12,4 +12,6 @@ One Rust simulation and wgpu arena renderer serve the static WebAssembly browser
 
 ## Player
 
-A player opens Temblor, enters an independently authored arena and fights a local opponent to five frags. The bundled map works immediately. Owners can select local Quake III Arena archives. The arena and both scores must remain legible during movement.
+In single-player, the player selects the bundled arena or imports local Quake III Arena archives. **Duel** pairs the player with one bot in a first-to-five match. The arena and both scores must remain legible during movement. **Wander** gives the player the same arena to explore alone and unarmed.
+
+In **Wander Together**, a standalone server hosts one arena and selects its map, capacity and player model. Browser and native players join anonymously and see one another exploring. Doors and lifts continue to move while a player opens the menu. [Modes and launch commands](README.md#play)

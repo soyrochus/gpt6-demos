@@ -1,34 +1,44 @@
 # Temblor
 
-Temblor is a first-person arena shooter with browser and native desktop versions for Linux and macOS. Play a one-on-one match against a local bot in OpenArena’s *Trial by Error*. Collect weapons, health and armor, and score five frags to win. Both versions run the same Rust simulation and draw the arena with wgpu. The bundled match requires no extra downloads or retail game files.
+Temblor lets you fight a bot or explore a Quake III Arena map on foot. The browser and native desktop clients share a Rust simulation and wgpu renderer. Both include OpenArena’s *Trial by Error* and support the three ways to play below. [Canonical source on GitHub](https://github.com/soyrochus/gpt6-demos/tree/main/temblor)
 
-[Canonical source on GitHub](https://github.com/soyrochus/gpt6-demos/tree/main/temblor)
+## Choose a mode
+
+**Single-player** gives you a private arena in your browser or native app. You choose the map and play **Duel** or **Wander** from the local lobby. **Server mode** means a standalone process hosts **Wander Together**. Each person joins that arena with either client, and browser and native players can see one another.
+
+| Lobby choice | Who is in the arena? | What do you do? | What happens when you press Esc? |
+| --- | --- | --- | --- |
+| **Duel** · single-player | You and one local bot | Collect weapons, ammunition, health and armor. First to five frags wins. | The match pauses, including the bot. **Resume** continues the same score. |
+| **Wander** · single-player | You alone | Explore unarmed. Doors, lifts, jump pads and teleporters work. There are no bots, pickups, or scores. | Your arena pauses. **P** also pauses and opens **Peek** to show your position. |
+| **Wander Together** · server | Everyone who joins the same server | Explore as unarmed walkers. See other players move and ride the same lifts. There are no bots, weapons, or rounds. You can start walking as the first player. | Your controls are released. Other players and the world keep moving, including a lift you are standing on. **Leave arena** frees your place. |
+
+**0 · Explore** is a bot level within Duel. The bot still walks around and picks up items, but does not attack. You keep your weapons and can win the match. Choose **Wander** to have the arena to yourself.
 
 ## Play
 
-Run **`./play`**, open **http://127.0.0.1:8080**, and click **Play** in desktop Chromium with hardware WebGPU. The checked-in release needs only Python 3 to serve it. Any HTTPS static host can serve the contents of `release/`.
+Run these commands from the `temblor/` directory.
 
-From the GPT6 Demos repository root, run `./run-all.sh` and choose **Temblor** in the [preview gallery](http://localhost:3000/portal/). The shared launcher serves the game at base port + 15. To run just that service, use `bun run dev` from this directory and open [localhost:3015](http://localhost:3015/). Set `PORT` to choose another port.
+| Where you want to play | Browser | Native desktop |
+| --- | --- | --- |
+| **Local Duel or Wander** | Run `./play`, then open the [local single-player lobby](http://127.0.0.1:8080/). | Run `./play-native` to open the local lobby. |
+| **Wander Together on this computer** | With `./run-server.sh` running in another terminal, run `./play-client.sh` and click **Join**. | With the same server running, run `./play-native-client.sh` and click **Join**. |
+| **Wander Together on someone else’s server** | Open the host’s HTTPS URL directly, or pass it to `./play-client.sh`. | Pass the same URL to `./play-native-client.sh`, or enter it in the native lobby. |
+
+### Local Duel and Wander
+
+In the local lobby, choose **Duel** and click **Play**, or choose **Wander** and click **Wander**. Both start on *Trial by Error*. To use your own map, select the mode first, then open **Load local game files**. During a session, **Esc** opens the pause menu and **Return to lobby** lets you change modes.
+
+Use **WASD** to move, the mouse to look, **Space** to jump and **C** to crouch. In Duel, the primary mouse button fires and the number keys select weapons. In solo Wander, you can use the same movement controls to explore a supported map with a single clear spawn.
 
 ![A first-person view from the upper walkway, with a grenade launcher in hand and water below the red arena banner](../images/temblor-atrium.png)
 
-### Wander alone
-
-In either lobby, choose **Wander** under **Mode**, then click **Wander** to enter *Trial by Error*. For an imported level, choose the mode first, open **Load local game files**, then click **Wander selected map**. A supported map needs one clear player spawn.
-
-Walk with **WASD**, look with the mouse, jump with **Space**, and crouch with **C**. Doors, lifts, jump pads, and teleporters work while you explore alone and unarmed. **P** opens Peek with your position, **Esc** pauses, and **Return to lobby** lets you choose another mode.
+For local browser play, `./play` uses Python 3 to serve the game files. Each browser runs its own arena, even when two people open the same page. Any HTTPS static host can serve `release/`. The [preview gallery](http://localhost:3000/portal/) launched by `./run-all.sh` and the Temblor `bun run dev` command also serve this single-player lobby. The gallery uses base port + 15. If the static demo is already using port 3015, stop it or start the multiplayer server on a different port with `./run-server.sh --bind 127.0.0.1:3016` and pass `http://127.0.0.1:3016/` to either client launcher.
 
 ### Wander together
 
-From `temblor/`, start the standalone server and leave its terminal open.
+To host an arena, run `./run-server.sh` and leave that terminal open. The server runs without a game window. To play on the host computer, open a second terminal and start a client from the table above. The default [multiplayer lobby](http://127.0.0.1:3015/) is on the host computer’s loopback address. For other computers, share a reachable URL as described below.
 
-```sh
-./run-server.sh
-```
-
-In a second terminal in `temblor/`, run `./play-client.sh` for the [browser lobby](http://127.0.0.1:3015/) or `./play-native-client.sh` for the native lobby. Click **Join** in either window. Both clients use the same arena, so a native player and a browser player can walk together. To join a remote arena, pass its HTTP or HTTPS URL to either script, for example `./play-native-client.sh https://arena.example.org/`. The web client requires a WebGPU-capable browser. Press **Ctrl+C** in the server terminal to stop hosting.
-
-The default arena has four places in *Trial by Error*. Click **Join** to enter as an unarmed Major. Use **WASD**, the mouse, **Space**, and **C** as in solo Wander. **Esc** releases your controls while the other walkers, doors and lifts keep moving. **Leave arena** frees your place. Anyone with the URL can join, and each visit gets a fresh name.
+The operator selects the map, player model and capacity at startup. The default is *Trial by Error* with four places and the Major model for every walker. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving and rejoining gives you a fresh walker identity. Press **Ctrl+C** in the host terminal to close the arena for everyone.
 
 For a relocatable distribution, run `python3 scripts/package-server.py` on the target platform. Extract the archive from `target/dist/` and keep the executable beside its `release/` directory. Run this command from the extracted directory.
 
@@ -55,15 +65,11 @@ temblor.home.arpa {
 
 ## Play on desktop
 
-From `temblor/`, run the following command to open the native Wander Together lobby. It initially selects the local server. You can edit the server URL before joining. **Local modes** opens solo Wander and Duel. The original `./play-native` launcher opens the local lobby directly.
+The native app has a **Local modes** button in the multiplayer lobby and a **Wander Together** button in the local lobby. If you are already in a shared arena, press **Esc** and choose **Leave arena** to reach **Local modes**.
 
-```sh
-./play-native-client.sh
-```
+Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs for offline Duel and solo Wander from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
 
-Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs and runs offline from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
-
-Click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. Escape or switching to another window pauses the match and releases the mouse. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
+In the local lobby, choose **Duel** and click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. Escape or switching to another window pauses the match and releases the mouse. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
 
 The Linux package has passed a local match and rematch check. Apple Silicon gameplay and the first pair of tagged downloads still await verification. [Desktop verification record](evidence/README.md#native-desktop-ui)
 
@@ -90,9 +96,9 @@ A `.pk3` is a ZIP-format archive for game data. A map’s `.bsp` describes its g
 
 ### Import a downloaded arena
 
-1. Start Temblor, click **Play**, then press **Escape** to pause.
+1. Open the local single-player lobby and choose **Duel** or **Wander**.
 2. Click **Load local game files** → **Choose PK3 archives**. For the tested example, select `arena.pk3`. For a split distribution, select all required PK3s in one file selection. Leave each PK3 intact.
-3. Choose a level and click **Play selected map**. The picker lists every `.bsp` under `maps/` across the selected archives. Both frontends read the selected files locally.
+3. Choose a level and click **Play selected map** for Duel or **Wander selected map** for solo Wander. The picker lists every `.bsp` under `maps/` across the selected archives. Both frontends read the selected files locally.
 
 If the picker reports **No maps found**, include the PK3 that contains the level. Temblor reads Quake III Arena IBSP version 46. When a selected level fails to load, the dialog reports the reason. You can choose another map from the same list or add companion PK3s if an asset is missing. [Current limitations](current-limitations.md)
 
@@ -102,11 +108,11 @@ If the picker reports **No maps found**, include the PK3 that contains the level
 
 ![A blue lightning beam hits Major on the metal walkway in Trial by Error](../images/temblor.png)
 
-Fight one bot to five frags in **Trial by Error**. Move with WASD, aim with the mouse, fire with the primary button, jump with Space and crouch with C. Switch weapons with the number row or wheel, hold Tab for scores and press Escape to pause. In **Controls**, choose **Native** (the default) for the display’s physical resolution, or **Performance** to cap rendering at 1,280 pixels wide. Mouse sensitivity and HUD size are the same in both modes. Collect the rocket launcher near the starting corridor and use the pillars for cover. Both actors respawn after a frag. Click **Rematch** on the final score.
+In **Duel**, fight one bot to five frags in **Trial by Error**. Move with WASD, aim with the mouse, fire with the primary button, jump with Space and crouch with C. Switch weapons with the number row or wheel, hold Tab for scores and press Escape to pause. In **Controls**, choose **Native** (the default) for the display’s physical resolution, or **Performance** to cap rendering at 1,280 pixels wide. Mouse sensitivity and HUD size are the same at either render resolution. Collect the rocket launcher near the starting corridor and use the pillars for cover. Both actors respawn after a frag. Click **Rematch** on the final score.
 
 ### Bot level and Peek
 
-Choose **Bot level** beside **Play** or at the top of **Controls**. A fresh visit starts at **3 · Standard**. Change the level on pause to continue the same score on Resume. Rematches and imported maps keep the current selection.
+In **Duel**, choose **Bot level** beside **Play** or at the top of **Controls**. A fresh visit starts at **3 · Standard**. Change the level on pause to continue the same score on Resume. Rematches and imported maps keep the current selection.
 
 | Level | What to expect |
 | --- | --- |
@@ -145,10 +151,10 @@ cargo install wasm-bindgen-cli --version 0.2.114 --locked
 ./play
 ```
 
-`WASM_BINDGEN=/path/to/wasm-bindgen` selects an existing matching CLI. If the system Python predates 3.11, set `PYTHON=python3.14` or another installed 3.11+ interpreter. The build checks every content input in `assets/manifest.json`, packages the static application and records the source URL and checksum for each Rust dependency. Run `cargo test --workspace --locked` to check both crates. Inspect the map with `cargo run --release --example inspect -- maps/oa_rpg3dm2.bsp assets/arena.pk3` and replay a seeded match with `cargo run --release --example replay`.
+`WASM_BINDGEN=/path/to/wasm-bindgen` selects an existing matching CLI. If the system Python predates 3.11, set `PYTHON=python3.14` or another installed 3.11+ interpreter. The build checks every content input in `assets/manifest.json`, packages the static application and records the source URL and checksum for each Rust dependency. Run `cargo test --workspace --locked` to check the workspace. Inspect the map with `cargo run --release --example inspect -- maps/oa_rpg3dm2.bsp assets/arena.pk3` and replay a seeded match with `cargo run --release --example replay`.
 
 With the release server running, use `bun install --frozen-lockfile`, then `npm run test:browser`, `node tests/import.mjs`, `node tests/route.mjs`, `node tests/standard.mjs`, `node tests/peek.mjs`, `node tests/texture-batches.mjs`, `node tests/detail.mjs` and `RENDER_MODE=performance MATCHES=6 node tests/match.mjs`. The detail check uses FFmpeg to encode the combat sequence. Set `BASELINE_URL` to a server running the previous release for paired camera captures. Set `HEADLESS=1` for a headless hardware match. The match driver uses real keyboard and relative mouse input. Set `TEMBLOR_URL` to test another static deployment. Build output hashes are in [release/build.json](release/build.json). Package provenance and source revisions are in [notices/ENGINE.md](notices/ENGINE.md).
 
-Simulation runs in 8 ms steps, with 320 units/s ground speed, gravity 800, friction 6, ground acceleration 10 and air acceleration 1. The host consumes timestamped input at step boundaries, interpolates actor positions and caps accumulated frame debt at 120 ms. Focus loss clears controls and freezes simulation time. Tests exercise the same command interface as the player and bot.
+Simulation runs in 8 ms steps, with 320 units/s ground speed, gravity 800, friction 6, ground acceleration 10 and air acceleration 1. The host consumes timestamped input at step boundaries, interpolates actor positions and caps accumulated frame debt at 120 ms. Focus loss clears controls. It freezes a single-player session, while a shared arena continues running on its server. Tests exercise the same command interface as the player and bot.
 
 Original project code is GPL-2.0-or-later. For an older release, use the repository revision containing the matching Wasm SHA-256 in `release/build.json`.
