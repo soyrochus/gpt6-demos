@@ -17,7 +17,7 @@ for (const base of [3000, 30000, 65520]) {
     const data = JSON.parse(preview.match(/<script id="demo-data" type="application\/json">([\s\S]*?)<\/script>/)![1]);
     expect(data.filter((demo: { portOffset?: number }) => demo.portOffset !== undefined).map((demo: { url: string }) => demo.url)).toEqual(expected);
     expect(data.find((demo: { name: string }) => demo.name === "Tracework").video).toBe("BVBlbm_zQL0");
-    for (const [name, branch, directory] of [["NotAVirus", "main", "not-a-virus"], ["Wyang", "wayang", "wayang"], ["Same Spot", "same-spot", "same-spot"]]) {
+    for (const [name, branch, directory] of [["NotAVirus", "main", "not-a-virus"], ["Wyang", "wayang", "wayang"], ["Same Spot", "main", "same-spot"]]) {
       const native = data.find((demo: { name: string }) => demo.name === name);
       expect(native.url).toBe(`https://github.com/soyrochus/gpt6-demos/blob/${branch}/${directory}/README.md`);
       expect(native.launchLabel).toBe("Source and setup");
