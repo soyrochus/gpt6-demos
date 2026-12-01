@@ -188,6 +188,9 @@ pub fn geometry(
         .expect("a loaded arena has a viewpoint");
     let mut muzzle = vec![None; g.actors.len()];
     for (index, actor) in visible.iter().enumerate() {
+        if actor.waiting {
+            continue;
+        }
         let id = index + 1;
         let (hand, light) = actors.opponent(&mut v, actor, g.time, alpha, grid);
         if (1..=6).contains(&actor.gun) {
@@ -303,7 +306,7 @@ pub fn geometry(
             };
             m.plate(
                 Vec3::ZERO,
-                Vec3::splat(4. + (180. - (e.end - g.time) as f32) * 0.07),
+                Vec3::splat(4. + (180. - e.end.saturating_sub(g.time) as f32) * 0.07),
                 ORANGE,
             )
         } else {

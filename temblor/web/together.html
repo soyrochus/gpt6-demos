@@ -10,6 +10,10 @@
   </head>
   <body>
     <canvas id="arena" aria-label="Shared first-person arena"></canvas>
+    <div id="combat-hud" hidden>
+      <span id="combat-aim" aria-hidden="true">+</span>
+      <span id="combat-stats"></span><span id="combat-feed"></span>
+    </div>
     <main id="menu">
       <div class="poster"></div>
       <header><span class="mark" aria-hidden="true"></span>TEMBLOR</header>
@@ -20,6 +24,7 @@
         </div>
         <div class="actions">
           <button id="join" class="primary" disabled>Join</button>
+          <button id="rematch" class="primary" hidden>Rematch</button>
           <button id="leave" hidden>Leave arena</button>
         </div>
         <p id="status" role="status"></p>
@@ -29,6 +34,10 @@
         ><a href="notices.html" target="_blank" rel="noopener">Licenses</a>
       </footer>
     </main>
+    <section id="combat-board" hidden aria-label="Duel Together scoreboard">
+      <strong>Duel Together · First to five</strong>
+      <ol></ol>
+    </section>
     <script type="module" src="together.js"></script>
   </body>
 </html>

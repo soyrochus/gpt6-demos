@@ -305,7 +305,7 @@ Look up from anywhere on Earth. Find a star or planet, turn the clock, and watch
 
 ### Temblor — Rust-based engine for Quake III Arena maps
 
-Play **Duel** against a local bot to five frags, choose **Wander** to explore alone and unarmed, or join **Wander Together** to explore with other people. All three are available in the browser and the native Linux and macOS app. The gallery opens the single-player browser lobby. For multiplayer, one person runs the standalone server and everyone joins the same arena. [Modes and launch commands](./temblor/README.md#play)
+Play **Duel** against a local bot to five frags, choose **Wander** to explore alone and unarmed, join **Wander Together** to explore with other people, or host **Duel Together** for a human-only race to five frags. All four are available in the browser and the native Linux and macOS app. The gallery opens the single-player browser lobby. For multiplayer, one person runs the standalone server and everyone joins the same arena. [Modes and launch commands](./temblor/README.md#play)
 
 **Ubuntu setup.** If Temblor reports “No WebGPU adapter,” open `chrome://flags/#enable-vulkan` in Chrome, set **Vulkan** to **Enabled**, and click **Relaunch**. Reopen Temblor and click **Play**.
 

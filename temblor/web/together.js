@@ -9,7 +9,24 @@ const canvas = $("arena"),
 const audio = new ArenaAudio();
 const held = new Set();
 const STEP = 8,
-  PROTOCOL = 1;
+  WANDER_PROTOCOL = 1;
+let combat = null,
+  firing = false,
+  tapped = false,
+  weapon = 0;
+const duel = () => config?.selection.mode === "duel-together";
+const weapons = [
+  "",
+  "Gauntlet",
+  "Machinegun",
+  "Shotgun",
+  "Grenade launcher",
+  "Rocket launcher",
+  "Lightning gun",
+  "Railgun",
+  "Plasma gun",
+  "BFG",
+];
 let config,
   engine,
   socket,
@@ -38,9 +55,23 @@ async function read(path) {
 async function refresh() {
   const data = await (await read("api/arena")).json();
   if (id || busy) return;
-  if (data.selection.protocol !== PROTOCOL)
+  const mode = data.selection.mode ?? "wander-together";
+  if (
+    data.selection.model !== "major" ||
+    !(
+      (mode === "duel-together" && data.selection.protocol === 2) ||
+      (mode === "wander-together" &&
+        data.selection.protocol === WANDER_PROTOCOL)
+    )
+  )
     throw Error("Incompatible server protocol. Reload to retry.");
   config = data;
+  const title = duel() ? "Duel Together" : "Wander Together";
+  document.querySelector("h1").textContent = title;
+  document.title = "Temblor · " + title;
+  if (duel())
+    document.querySelector("footer span").textContent =
+      "WASD move · Mouse fire · 1–9 weapon · Tab scores · Esc menu";
   occupancy(data.occupancy);
   join.disabled = false;
 }
@@ -53,7 +84,8 @@ function occupancy(n) {
     n +
     " / " +
     config.capacity +
-    (n === config.capacity ? " walkers · Full" : " walkers");
+    (duel() ? " players" : " walkers") +
+    (n === config.capacity ? " · Full" : "");
 }
 async function pack(name, expected) {
   const bytes = await (await read(name)).arrayBuffer();
@@ -87,7 +119,8 @@ function release() {
   captured = false;
   held.clear();
   dx = dy = 0;
-  jumped = false;
+  jumped = firing = tapped = false;
+  weapon = 0;
   if (id) engine.release_controls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   menu.hidden = false;
@@ -99,6 +132,10 @@ function finish(message, reconnect) {
   if (connection) connection.close();
   release();
   id = null;
+  combat = null;
+  for (const key of ["combat-board", "combat-hud", "rematch"])
+    $(key).hidden = true;
+  join.hidden = false;
   samples = [];
   engine?.leave();
   audio.replace([]);
@@ -163,7 +200,8 @@ async function start() {
           JSON.parse(arena.speakers(selection.map)),
           arena,
         );
-        engine.load_together(arena, models, selection.map);
+        if (duel()) engine.load_duel_together(arena, models, selection.map);
+        else engine.load_together(arena, models, selection.map);
         audio.replace(sounds);
       } finally {
         models.free();
@@ -209,8 +247,9 @@ async function start() {
           join.textContent = "Resume";
           join.disabled = busy = false;
           menu.classList.add("paused");
-          status("");
-          beginControls();
+          if (!combat?.winner) status("");
+          if (combat?.winner) release();
+          else beginControls();
         } else if (msg.type === "state" && id) {
           receive(msg.snapshot);
         }
@@ -237,14 +276,63 @@ async function start() {
 function receive(snapshot) {
   const now = performance.now();
   if (samples.length && snapshot.tick <= samples.at(-1).tick) return;
+  if (duel()) {
+    const old = combat;
+    engine.shared_movers(new Float32Array(snapshot.movers), false);
+    combat = JSON.parse(
+      engine.combat_frame(BigInt(id), JSON.stringify(snapshot.duel)),
+    );
+    if (old?.round !== combat.round) {
+      samples = [];
+      displayedTick = snapshot.tick;
+      weapon = 0;
+    }
+    if (weapon === combat.gun) weapon = 0;
+    join.hidden = !!combat.winner;
+    $("rematch").hidden = !combat.winner;
+    if (combat.winner && !old?.winner) release();
+    if (combat.winner) status("Player " + combat.winner + " wins");
+    else if (old?.winner) status("New round. Click Resume.");
+    $("combat-stats").textContent = combat.waiting
+      ? "Waiting for a clear spawn"
+      : combat.health === 0
+        ? "Respawning"
+        : "Health " +
+          combat.health +
+          " · Armor " +
+          combat.armor +
+          " · " +
+          weapons[combat.gun] +
+          " " +
+          (combat.gun === 1 ? "∞" : combat.ammo);
+    $("combat-feed").textContent = combat.feed;
+    $("combat-aim").hidden = !combat.health;
+    const board = $("combat-board");
+    const rows = combat.standings.map(
+      (row) => row.name + (row.id === id ? " (you)" : "") + "   " + row.score,
+    );
+    if (board.dataset.rows !== JSON.stringify(rows)) {
+      board.dataset.rows = JSON.stringify(rows);
+      board.querySelector("ol").replaceChildren(
+        ...rows.map((text) => {
+          const li = document.createElement("li");
+          li.textContent = text;
+          return li;
+        }),
+      );
+    }
+  }
   samples.push(snapshot);
   if (samples.length > 4) samples.shift();
   lastPacket = now;
   occupancy(snapshot.walkers.length);
   advance(now);
   if (socket.bufferedAmount > 64 * 1024) throw Error("Connection too slow.");
-  const pose = JSON.parse(engine.walker_pose());
-  socket.send(JSON.stringify({ type: "pose", seq: ++seq, pose }));
+  if (duel()) socket.send(engine.combat_input());
+  else {
+    const pose = JSON.parse(engine.walker_pose());
+    socket.send(JSON.stringify({ type: "pose", seq: ++seq, pose }));
+  }
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 function updateWorld(now, drawWalkers = false) {
@@ -259,16 +347,18 @@ function updateWorld(now, drawWalkers = false) {
     a.tick === b.tick
       ? 1
       : Math.max(0, Math.min(1, (displayedTick - a.tick) / (b.tick - a.tick)));
-  engine.shared_movers(
-    Float32Array.from(b.movers, (v, i) => lerp(a.movers[i], v, t)),
-    true,
-  );
+  if (!duel())
+    engine.shared_movers(
+      Float32Array.from(b.movers, (v, i) => lerp(a.movers[i], v, t)),
+      true,
+    );
   if (!drawWalkers) return;
   const remote = latest.walkers
     .filter((w) => w.id !== id)
     .map((w) => {
       const end = b.walkers.find((x) => x.id === w.id)?.pose ?? w.pose;
       const prev = a.walkers.find((x) => x.id === w.id)?.pose;
+      if (end.cut !== w.pose.cut) return w.pose;
       if (!prev || prev.cut !== end.cut) return end;
       const turn = end.yaw - prev.yaw;
       return {
@@ -291,8 +381,11 @@ function advance(now) {
     const forward = Number(held.has("KeyW")) - Number(held.has("KeyS"));
     const side = Number(held.has("KeyD")) - Number(held.has("KeyA"));
     const buttons =
-      Number(jumped || held.has("Space")) + 2 * Number(held.has("KeyC"));
-    engine.tick(forward, side, dx, dy, buttons, 0);
+      Number(jumped || held.has("Space")) +
+      2 * Number(held.has("KeyC")) +
+      4 * Number(firing || tapped);
+    engine.tick(forward, side, dx, dy, buttons, weapon);
+    tapped = false;
     dx = dy = 0;
     jumped = false;
   }
@@ -300,6 +393,8 @@ function advance(now) {
 }
 function frame(now) {
   if (id) {
+    $("combat-hud").hidden = !combat || !menu.hidden;
+    $("combat-board").hidden = !combat || (menu.hidden && !held.has("Tab"));
     try {
       advance(now);
       engine.frame(Math.min(1, Math.max(0, (now - lastStep) / STEP)));
@@ -314,6 +409,16 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 join.onclick = start;
+$("rematch").onclick = () => {
+  if (combat?.winner)
+    socket.send(JSON.stringify({ type: "rematch", round: combat.round }));
+};
+canvas.addEventListener("mousedown", (e) => {
+  if (captured && duel() && e.button === 0) firing = tapped = true;
+});
+addEventListener("mouseup", (e) => {
+  if (e.button === 0) firing = false;
+});
 $("leave").onclick = () => finish("", false);
 document.addEventListener("pointerlockchange", () => {
   if (id && captured && document.pointerLockElement !== canvas) release();
@@ -332,6 +437,15 @@ document.addEventListener("mousemove", (e) => {
 });
 addEventListener("keydown", (e) => {
   if (!captured) return;
+  if (duel() && /^Digit[1-9]$/.test(e.code)) {
+    weapon = Number(e.code.slice(-1));
+    return;
+  }
+  if (duel() && e.code === "Tab") {
+    e.preventDefault();
+    held.add("Tab");
+    return;
+  }
   if (e.code === "Escape") {
     release();
     return;
@@ -343,6 +457,24 @@ addEventListener("keydown", (e) => {
   }
 });
 addEventListener("keyup", (e) => held.delete(e.code));
+canvas.addEventListener(
+  "wheel",
+  (e) => {
+    if (!captured || !combat || !e.deltaY || held.has("Tab")) return;
+    e.preventDefault();
+    let next = weapon || combat.gun;
+    for (let i = 1; i < combat.owned.length; i++) {
+      next =
+        (next + Math.sign(e.deltaY) + combat.owned.length) %
+        combat.owned.length;
+      if (combat.owned[next]) {
+        weapon = next;
+        break;
+      }
+    }
+  },
+  { passive: false },
+);
 canvas.oncontextmenu = (e) => e.preventDefault();
 addEventListener("pagehide", () => socket?.close());
 const poll = () => {

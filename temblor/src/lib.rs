@@ -25,3 +25,5 @@ pub mod renderer;
 pub mod session;
 pub mod speakers;
 pub mod walker;
+
+pub mod duel;

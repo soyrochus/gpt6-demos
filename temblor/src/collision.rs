@@ -217,7 +217,7 @@ impl World {
 pub struct Space<'a> {
     pub world: &'a World,
     pub movers: &'a [Brush],
-    pub other: Option<Brush>,
+    pub other: &'a [Brush],
 }
 impl Space<'_> {
     pub fn trace(&self, p: Vec3, q: Vec3, h: Vec3) -> Hit {

@@ -355,15 +355,15 @@ impl Actors {
         let pos = a.previous.lerp(a.body.pos, alpha);
         let light = lighting.sample(pos);
         let elapsed = shot_age(a, time);
-        let since_spawn = time - a.spawned;
+        let since_spawn = time.saturating_sub(a.spawned);
         let pain = if a.pain > 0 {
-            1. - (time - a.pain) as f32 / 220.
+            1. - time.saturating_sub(a.pain) as f32 / 220.
         } else {
             0.
         };
         let moving = a.body.vel.truncate().length() > 24.;
         let (legs, torso) = if a.hp <= 0 {
-            let death = self.clips[0].pose(1700 - a.respawn.saturating_sub(time));
+            let death = self.clips[0].pose(1700u32.saturating_sub(a.respawn.saturating_sub(time)));
             (death, death)
         } else {
             let legs = self.clips[if a.body.crouch {
@@ -419,7 +419,7 @@ impl Actors {
 }
 pub fn shot_age(a: &Actor, time: u32) -> u32 {
     if a.shot > 0 && a.shot_gun == a.gun {
-        time - a.shot
+        time.saturating_sub(a.shot)
     } else {
         u32::MAX
     }

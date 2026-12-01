@@ -81,6 +81,36 @@ impl Engine {
         Ok(())
     }
 
+    pub fn load_duel_together(
+        &mut self,
+        packs: &mut Packages,
+        actors: &mut Packages,
+        name: &str,
+    ) -> Result<(), String> {
+        self.session = Some(Session::duel_together(
+            &self.gpu,
+            &mut packs.0,
+            &mut actors.0,
+            name,
+        )?);
+        Ok(())
+    }
+    pub fn combat_frame(&mut self, id: u64, json: &str) -> Result<String, String> {
+        let frame = serde_json::from_str(json).map_err(|e| format!("Invalid combat frame: {e}"))?;
+        let game = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
+        game.apply_duel_frame(id, &frame)?;
+        Ok(serde_json::to_string(&game.online.hud).unwrap())
+    }
+    pub fn combat_input(&self) -> Result<String, String> {
+        Ok(self
+            .session
+            .as_ref()
+            .ok_or("Arena unavailable")?
+            .game
+            .online
+            .input_message()
+            .to_string())
+    }
     pub fn spawn_walker(&mut self, pose: &str) -> Result<(), String> {
         let p: crate::walker::Pose = serde_json::from_str(pose).map_err(|e| e.to_string())?;
         let g = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;

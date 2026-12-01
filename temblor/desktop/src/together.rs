@@ -33,6 +33,11 @@ pub struct Arena {
     pub capacity: usize,
     selection: Selection,
 }
+impl Arena {
+    pub fn duel(&self) -> bool {
+        self.selection.mode == "duel-together"
+    }
+}
 #[derive(Deserialize)]
 struct Walker {
     id: u64,
@@ -41,6 +46,8 @@ struct Walker {
 }
 #[derive(Deserialize)]
 pub struct Snapshot {
+    #[serde(default)]
+    duel: Option<temblor::duel::Frame>,
     tick: u64,
     walkers: Vec<Walker>,
     movers: Vec<f32>,
@@ -83,6 +90,8 @@ pub struct Connection {
     _cancel: oneshot::Sender<()>,
     pub events: mpsc::Receiver<Event>,
     join: mpsc::Sender<()>,
+    pub combat: watch::Sender<serde_json::Value>,
+    pub rematch: mpsc::Sender<u64>,
     pub pose: watch::Sender<Option<Pose>>,
 }
 impl Connection {
@@ -97,12 +106,14 @@ impl Connection {
         let (cancel, stopped) = oneshot::channel();
         let (tx, events) = mpsc::channel(8);
         let (join, mut requests) = mpsc::channel(1);
+        let (combat, inputs) = watch::channel(serde_json::Value::Null);
+        let (rematch, mut rematches) = mpsc::channel(1);
         let (pose, poses) = watch::channel(None);
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_all()
             .build()?;
         std::thread::Builder::new()
-            .name("wander-connection".into())
+            .name("arena-connection".into())
             .spawn(move || {
                 let events = Events {
                     tx,
@@ -111,7 +122,7 @@ impl Connection {
                 rt.block_on(async {
                     tokio::select! {
                         _ = stopped => {},
-                        result = lobby(base, &events, &mut requests, poses) => {
+                        result = lobby(base, &events, &mut requests, poses, inputs, &mut rematches) => {
                             if let Err(error) = result {
                                 let _ = events.send(Event::Failed(error.to_string())).await;
                             }
@@ -124,6 +135,8 @@ impl Connection {
             events,
             join,
             pose,
+            combat,
+            rematch,
         })
     }
     pub fn join(&self) -> Result<()> {
@@ -152,7 +165,11 @@ async fn get(http: &Client, base: &Url, path: &str, limit: usize) -> Result<Vec<
 }
 async fn arena_info(http: &Client, base: &Url) -> Result<Arena> {
     let arena: Arena = serde_json::from_slice(&get(http, base, "api/arena", 32 * 1024).await?)?;
-    if arena.selection.protocol != 1 || arena.selection.model != "major" {
+    if !matches!(
+        (arena.selection.mode.as_str(), arena.selection.protocol),
+        ("duel-together", 2) | ("wander-together", 1)
+    ) || arena.selection.model != "major"
+    {
         return Err("Incompatible arena protocol or player model".into());
     }
     Ok(arena)
@@ -169,6 +186,8 @@ async fn lobby(
     events: &Events,
     requests: &mut mpsc::Receiver<()>,
     poses: watch::Receiver<Option<Pose>>,
+    inputs: watch::Receiver<serde_json::Value>,
+    rematches: &mut mpsc::Receiver<u64>,
 ) -> Result<()> {
     let http = Client::builder()
         .connect_timeout(DEADLINE)
@@ -189,7 +208,7 @@ async fn lobby(
                 if request.is_none() { return Ok(()); }
             }
         }
-        let result = visit(&http, &base, events, &poses).await;
+        let result = visit(&http, &base, events, &poses, &inputs, rematches).await;
         if let Err(e) = result {
             events.send(Event::Failed(e.to_string())).await?;
         }
@@ -218,6 +237,8 @@ async fn visit(
     base: &Url,
     events: &Events,
     poses: &watch::Receiver<Option<Pose>>,
+    inputs: &watch::Receiver<serde_json::Value>,
+    rematches: &mut mpsc::Receiver<u64>,
 ) -> Result<()> {
     let arena = arena_info(http, base).await?;
     let selection = arena.selection.clone();
@@ -276,18 +297,27 @@ async fn visit(
         let Packet::State { snapshot } = timeout(DEADLINE, packet(&mut socket)).await?? else {
             return Err("Unexpected server message".into());
         };
+        let round = snapshot.duel.as_ref().map(|frame| frame.round);
         events.send(Event::State(Instant::now(), snapshot)).await?;
-        if let Some(pose) = poses.borrow().as_ref() {
-            local = pose.clone();
-        }
-        seq += 1;
-        timeout(
-            DEADLINE,
-            socket.send(Message::text(
-                json!({"type":"pose","seq":seq,"pose":local}).to_string(),
-            )),
-        )
-        .await??;
+        let message = if let Some(round) = round {
+            if rematches.try_recv().ok() == Some(round) {
+                json!({"type":"rematch","round":round})
+            } else {
+                let input = inputs.borrow();
+                if input["round"].as_u64() == Some(round) {
+                    input.clone()
+                } else {
+                    json!({"type":"input","round":round,"commands":[]})
+                }
+            }
+        } else {
+            if let Some(pose) = poses.borrow().as_ref() {
+                local = pose.clone();
+            }
+            seq += 1;
+            json!({"type":"pose","seq":seq,"pose":local})
+        };
+        timeout(DEADLINE, socket.send(Message::text(message.to_string()))).await??;
     }
 }
 
@@ -313,11 +343,26 @@ impl World {
         };
         game.apply_shared_movers(&snapshot.movers, false)?;
         game.spawn_walker(&walker.pose);
-        world.receive(Instant::now(), snapshot)?;
+        world.install(Instant::now(), snapshot, game)?;
         Ok((world, name))
     }
     pub fn count(&self) -> usize {
         self.samples.back().unwrap().walkers.len()
+    }
+    pub fn install(&mut self, now: Instant, snapshot: Snapshot, game: &mut Game) -> Result<()> {
+        if self.samples.back().is_some_and(|s| s.tick >= snapshot.tick) {
+            return Ok(());
+        }
+        if game.mode == temblor::game::Mode::DuelTogether {
+            let frame = snapshot.duel.as_ref().ok_or("Missing combat state")?;
+            if game.online.hud.round != frame.round {
+                self.samples.clear();
+                self.displayed = snapshot.tick as f64;
+            }
+            game.apply_shared_movers(&snapshot.movers, false)?;
+            game.apply_duel_frame(self.id, frame)?;
+        }
+        self.receive(now, snapshot)
     }
     pub fn receive(&mut self, now: Instant, snapshot: Snapshot) -> Result<()> {
         if self.samples.back().is_some_and(|s| s.tick >= snapshot.tick) {
@@ -358,16 +403,21 @@ impl World {
         } else {
             ((self.displayed - a.tick as f64) / (b.tick - a.tick) as f64).clamp(0.0, 1.0) as f32
         };
-        let fractions: Vec<_> = a
-            .movers
-            .iter()
-            .zip(&b.movers)
-            .map(|(x, y)| x + (y - x) * t)
-            .collect();
-        game.apply_shared_movers(&fractions, true)?;
+        if latest.duel.is_none() {
+            let fractions: Vec<_> = a
+                .movers
+                .iter()
+                .zip(&b.movers)
+                .map(|(x, y)| x + (y - x) * t)
+                .collect();
+            game.apply_shared_movers(&fractions, true)?;
+        }
         if avatars {
             game.remote_walkers(latest.walkers.iter().filter(|w| w.id != self.id).map(|w| {
                 let end = b.walkers.iter().find(|p| p.id == w.id).unwrap_or(w);
+                if end.pose.cut != w.pose.cut {
+                    return w.pose.clone();
+                }
                 let mut pose = end.pose.clone();
                 if let Some(start) = a
                     .walkers
@@ -480,6 +530,73 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "run node tests/duel-mixed.mjs"]
+    fn browser_duel_session() {
+        let address = std::env::var("TEMBLOR_TEST_SERVER").unwrap();
+        let mut connection = Connection::open(&address, || {}).unwrap();
+        connection.join().unwrap();
+        let deadline = Instant::now() + Duration::from_secs(90);
+        let mut game = None;
+        let mut world = None;
+        let mut saw_four = false;
+        let mut saw_death = false;
+        let mut saw_respawn = false;
+        let mut won = None;
+        while Instant::now() < deadline {
+            let Ok(event) = connection.events.try_recv() else {
+                std::thread::sleep(Duration::from_millis(6));
+                continue;
+            };
+            match event {
+                Event::Lobby(info) => assert!(info.duel()),
+                Event::Prepare {
+                    arena, map, ready, ..
+                } => {
+                    let mut pack = temblor::content::Vfs::default();
+                    pack.mount("arena.pk3", arena).unwrap();
+                    let bsp = Map::parse(&pack.read(&map).unwrap()).unwrap();
+                    game = Some(Game::with_mode(&bsp, 1, Mode::DuelTogether).unwrap());
+                    ready.send(()).unwrap();
+                }
+                Event::Joined(id, snapshot) => {
+                    world = Some(World::join(id, snapshot, game.as_mut().unwrap()).unwrap().0);
+                }
+                Event::State(time, snapshot) => {
+                    let game = game.as_mut().unwrap();
+                    let world = world.as_mut().unwrap();
+                    world.install(time, snapshot, game).unwrap();
+                    world.apply(game, time, true).unwrap();
+                    let hud = &game.online.hud;
+                    saw_four |= hud.standings.len() == 4;
+                    if game.actors[0].hp <= 0 {
+                        saw_death = true;
+                    }
+                    if saw_death && game.actors[0].cut > 1 && game.actors[0].hp > 0 {
+                        saw_respawn = true;
+                    }
+                    if let Some(id) = hud.winner {
+                        assert_eq!(hud.standings[0].id, id);
+                        assert_eq!(hud.standings[0].score, 5);
+                        won = Some(hud.round);
+                    } else if let Some(previous) = won {
+                        assert_eq!(hud.round, previous + 1);
+                        assert!(hud.standings.iter().all(|p| p.score == 0));
+                        assert!(saw_four, "four-player standings");
+                        assert!(saw_death, "native death");
+                        assert!(saw_respawn, "native respawn");
+                        connection.rematch.try_send(previous).unwrap();
+                        return;
+                    }
+                    game.input(0., 0., 0., 0., 0, 0);
+                    connection.combat.send_replace(game.online.input_message());
+                }
+                Event::Failed(s) => panic!("{s}"),
+            }
+        }
+        panic!("Native client did not receive the completed match and rematch");
+    }
+
+    #[test]
     fn late_join_interpolates_peers_and_snaps_teleports_and_departures() {
         let map = Map::parse(include_bytes!("../../assets/source/maps/oa_rpg3dm2.bsp")).unwrap();
         let mut game = Game::with_mode(&map, 1, Mode::Wander).unwrap();
@@ -502,6 +619,7 @@ mod tests {
                 });
             }
             Snapshot {
+                duel: None,
                 tick,
                 walkers,
                 movers: movers.clone(),

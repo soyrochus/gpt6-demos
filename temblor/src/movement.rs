@@ -3,7 +3,8 @@
 use crate::collision::Space;
 use glam::Vec3;
 pub const DT: f32 = 0.008;
-#[derive(Clone, Copy, Default, Debug)]
+#[derive(Clone, Copy, Default, Debug, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Cmd {
     pub forward: f32,
     pub side: f32,
@@ -14,7 +15,7 @@ pub struct Cmd {
     pub fire: bool,
     pub weapon: usize,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Body {
     pub pos: Vec3,
     pub vel: Vec3,

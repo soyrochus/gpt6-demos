@@ -48,8 +48,10 @@ const AMMO: [&str; 10] = [
 const SUPPLY: [i32; 10] = [0, 0, 40, 10, 5, 5, 60, 10, 30, 15];
 const PACK: [i32; 10] = [0, 0, 50, 10, 5, 5, 60, 10, 30, 15];
 const INTERVAL: [u32; 10] = [0, 400, 100, 1000, 800, 800, 50, 1500, 100, 200];
-#[derive(Clone)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Actor {
+    pub cut: u32,
+    pub waiting: bool,
     pub body: Body,
     pub previous: Vec3,
     pub hp: i32,
@@ -78,6 +80,8 @@ impl Actor {
     }
     pub(crate) fn walker(pos: Vec3, yaw: f32) -> Self {
         Self {
+            cut: 0,
+            waiting: false,
             body: Body::new(pos, yaw),
             previous: pos,
             hp: 125,
@@ -101,14 +105,18 @@ pub struct Item {
     pub pos: Vec3,
     pub next: u32,
 }
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Missile {
     pub pos: Vec3,
     pub vel: Vec3,
+    #[serde(skip)]
     pub owner: usize,
     pub gun: usize,
     pub end: u32,
 }
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Effect {
+    #[serde(skip)]
     pub owner: usize,
     pub a: Vec3,
     pub b: Vec3,
@@ -127,12 +135,14 @@ pub enum Mode {
     #[default]
     Duel,
     Wander,
+    DuelTogether,
 }
 
 pub struct Game {
     pub(crate) external_movers: bool,
     pub(crate) walker_cut: u32,
     pub mode: Mode,
+    pub online: crate::duel::Prediction,
     pub world: World,
     pub nav: Nav,
     pub areas: Option<crate::aas::Areas>,
@@ -181,7 +191,7 @@ impl Game {
         let world = World::from_map(map);
         let nav = match mode {
             Mode::Duel => Nav::generate(map, &world)?,
-            Mode::Wander => Nav::default(),
+            Mode::Wander | Mode::DuelTogether => Nav::default(),
         };
         let mut spawns = Vec::new();
         let mut items = Vec::new();
@@ -205,7 +215,7 @@ impl Game {
                     ))
                 }
             }
-            if mode == Mode::Duel
+            if mode != Mode::Wander
                 && (weapon(c).is_some() || c.starts_with("ammo_") || c.starts_with("item_"))
             {
                 let hit = world.trace(
@@ -272,6 +282,7 @@ impl Game {
             recovery: Vec3::ZERO,
             recover_until: 0,
             mode,
+            online: Default::default(),
             actors: Vec::new(),
             items,
             missiles: vec![],
@@ -295,16 +306,16 @@ impl Game {
             moving,
             offsets: vec![[0.; 4]; map.models.len()],
         };
-        if mode == Mode::Wander {
+        if mode != Mode::Duel {
             g.sync_movers();
             let space = Space {
                 world: &g.world,
                 movers: &g.movers,
-                other: None,
+                other: &[],
             };
             g.spawns.retain(|(pos, _)| clear_spawn(&space, *pos));
             if g.spawns.is_empty() {
-                return Err("Wander needs one clear player spawn".into());
+                return Err("Arena needs one clear player spawn".into());
             }
         }
         g.reset();
@@ -377,7 +388,7 @@ impl Game {
         let n = self.spawns.len();
         self.actors.clear();
         let a = (self.random() * n as f32) as usize;
-        if self.mode == Mode::Wander {
+        if self.mode != Mode::Duel {
             let (p, yaw) = self.spawns[a];
             self.actors.push(Actor::walker(p, yaw));
             return;
@@ -658,7 +669,7 @@ impl Game {
         let space = Space {
             world: &self.world,
             movers: &self.movers,
-            other: None,
+            other: &[],
         };
         (0..self.spawns.len())
             .map(|i| self.spawns[(ordinal % self.spawns.len() + i) % self.spawns.len()])
@@ -683,6 +694,13 @@ impl Game {
     }
 
     pub fn remote_walkers(&mut self, poses: impl IntoIterator<Item = crate::walker::Pose>) {
+        if self.mode == Mode::DuelTogether {
+            for (a, pose) in self.actors.iter_mut().skip(1).zip(poses) {
+                a.body = pose.body();
+                a.previous = a.body.pos;
+            }
+            return;
+        }
         self.actors.truncate(1);
         for pose in poses {
             let body = pose.body();
@@ -783,6 +801,10 @@ impl Game {
         }
     }
     pub fn tick(&mut self, input: Cmd) {
+        if self.mode == Mode::DuelTogether {
+            self.predict_input(input);
+            return;
+        }
         if self.winner.is_some() {
             return;
         }
@@ -791,7 +813,7 @@ impl Game {
             self.move_platforms();
         }
         if self.mode == Mode::Wander {
-            self.move_actor(0, input, None);
+            self.move_actor(0, input, &[]);
             if self.actors[0].body.pos.z < self.dead_z {
                 self.recover_walker();
             } else {
@@ -800,17 +822,29 @@ impl Game {
             return;
         }
         let bot = self.bot();
-        for (i, c) in [input, bot].into_iter().enumerate() {
+        self.combat_step(&[input, bot]);
+    }
+    pub fn server_step(&mut self, commands: &[Cmd]) {
+        if self.winner.is_some() {
+            return;
+        }
+        self.time += 8;
+        self.move_platforms();
+        self.combat_step(commands);
+    }
+    fn combat_step(&mut self, commands: &[Cmd]) {
+        for (i, &c) in commands.iter().enumerate() {
             if self.actors[i].hp <= 0 {
                 if self.time >= self.actors[i].respawn {
-                    self.respawn(i)
+                    if self.mode == Mode::DuelTogether {
+                        self.try_server_spawn(i);
+                    } else {
+                        self.respawn(i);
+                    }
                 }
                 continue;
             }
-            let other = &self.actors[1 - i];
-            let (min, max) = other.body.bounds();
-            let other = (other.hp > 0).then(|| box_brush(min, max, PLAYER));
-            self.move_actor(i, c, other);
+            self.move_solid_actor(i, c);
             let a = &mut self.actors[i];
             if c.weapon > 0
                 && c.weapon < 10
@@ -848,7 +882,77 @@ impl Game {
         self.advance_missiles();
         self.effects.retain(|e| e.end > self.time)
     }
-    fn move_actor(&mut self, i: usize, c: Cmd, other: Option<Brush>) {
+    pub(crate) fn move_solid_actor(&mut self, i: usize, c: Cmd) {
+        let others: Vec<_> = self
+            .actors
+            .iter()
+            .enumerate()
+            .filter(|(j, a)| *j != i && a.hp > 0)
+            .map(|(_, a)| {
+                let (min, max) = a.body.bounds();
+                box_brush(min, max, PLAYER)
+            })
+            .collect();
+        self.move_actor(i, c, &others);
+    }
+    pub fn add_server_player(&mut self) {
+        let (p, yaw) = self.spawns[0];
+        let mut actor = Actor::walker(p, yaw);
+        actor.waiting = true;
+        actor.hp = 0;
+        self.actors.push(actor);
+        if self.winner.is_none() {
+            self.try_server_spawn(self.actors.len() - 1);
+        }
+    }
+    fn try_server_spawn(&mut self, index: usize) {
+        let space = Space {
+            world: &self.world,
+            movers: &self.movers,
+            other: &[],
+        };
+        let spawn = (0..self.spawns.len())
+            .map(|n| self.spawns[(n + index) % self.spawns.len()])
+            .find(|(p, _)| {
+                clear_spawn(&space, *p)
+                    && self.actors.iter().all(|a| {
+                        let d = (a.body.pos - *p).abs();
+                        a.hp <= 0 || d.x >= 30. || d.y >= 30. || d.z >= 56.
+                    })
+            });
+        if let Some((p, yaw)) = spawn {
+            let previous = &self.actors[index];
+            let mut actor = Actor::spawn(p, yaw, previous.score);
+            actor.cut = previous.cut.wrapping_add(1);
+            actor.spawned = self.time;
+            self.actors[index] = actor;
+            self.event("respawn", index, p, "");
+        } else {
+            self.actors[index].waiting = true;
+        }
+    }
+    pub fn remove_server_player(&mut self, index: usize) {
+        self.actors.remove(index);
+        self.missiles.retain_mut(|m| {
+            if m.owner == index {
+                return false;
+            }
+            if m.owner > index {
+                m.owner -= 1;
+            }
+            true
+        });
+        self.effects.retain_mut(|e| {
+            if e.owner == index {
+                return false;
+            }
+            if e.owner > index {
+                e.owner -= 1;
+            }
+            true
+        });
+    }
+    fn move_actor(&mut self, i: usize, c: Cmd, other: &[Brush]) {
         let space = Space {
             world: &self.world,
             movers: &self.movers,
@@ -898,6 +1002,7 @@ impl Game {
                 "trigger_teleport" => {
                     a.body.pos = trigger.target + Vec3::Z * 1.;
                     a.previous = a.body.pos;
+                    a.cut = a.cut.wrapping_add(1);
                     a.body.vel = Vec3::ZERO;
                     self.walker_cut = self.walker_cut.wrapping_add(1);
                     self.event("teleport", i, p, "")
@@ -975,10 +1080,11 @@ impl Game {
         for b in &self.movers {
             clip(b, p, q, h, &mut result)
         }
-        let target = 1 - owner;
-        let a = &self.actors[target];
         let mut actor = None;
-        if a.hp > 0 {
+        for (target, a) in self.actors.iter().enumerate() {
+            if target == owner || a.hp <= 0 {
+                continue;
+            }
             let (min, max) = a.body.bounds();
             let mut ah = Hit::default();
             clip(&box_brush(min, max, SHOT), p, q, h, &mut ah);
@@ -1105,6 +1211,9 @@ impl Game {
                 p,
                 "",
             );
+            if let Some(event) = self.events.last_mut() {
+                event["victim"] = json!(victim);
+            }
             if self.actors[attacker].score >= 5 {
                 self.winner = Some(attacker);
                 self.event("intermission", attacker, p, "")
@@ -1138,7 +1247,7 @@ impl Game {
                 self.hurt(j, m.owner, damage, m.vel)
             }
             let radius = if m.gun == 8 { 20. } else { 120. };
-            for j in 0..2 {
+            for j in 0..self.actors.len() {
                 if Some(j) == v {
                     continue;
                 }
@@ -1170,6 +1279,9 @@ impl Game {
     }
     pub fn snapshot(&self) -> Value {
         let a = &self.actors[0];
+        if self.mode == Mode::DuelTogether {
+            return json!(&self.online.hud);
+        }
         if self.mode == Mode::Wander {
             return json!({"mode":"wander", "ms":self.time, "pos":a.body.pos.to_array(), "yaw":a.body.yaw, "pitch":a.body.pitch});
         }
@@ -1199,6 +1311,61 @@ mod rules_tests {
         g.events.clear();
         g
     }
+    #[test]
+    fn three_humans_share_traces_splash_pickups_and_respawn() {
+        let mut g = duel();
+        g.mode = Mode::DuelTogether;
+        g.actors
+            .push(Actor::spawn(Vec3::new(75., 0., 24.125), 0., 0));
+        g.movers.push(box_brush(
+            Vec3::new(36., -40., 0.),
+            Vec3::new(40., 40., 110.),
+            1,
+        ));
+        g.shoot(0);
+        assert!(g.actors.iter().all(|a| a.hp == 125));
+        g.movers.clear();
+        g.time = 104;
+        g.shoot(0);
+        assert_eq!((g.actors[1].hp, g.actors[2].hp), (125, 118));
+
+        g.actors[1].body.pos = Vec3::new(90., 35., 24.125);
+        g.actors[0].gun = 5;
+        g.actors[0].ammo[5] = 2;
+        g.time = 1000;
+        g.shoot(0);
+        for _ in 0..15 {
+            g.time += 8;
+            g.advance_missiles();
+        }
+        assert!(g.actors[1].hp < 125 && g.actors[2].hp < 118);
+        g.items.push(Item {
+            class: "item_armor_body".into(),
+            pos: g.actors[2].body.pos,
+            next: 0,
+        });
+        g.collect(1);
+        g.collect(2);
+        assert_eq!((g.actors[1].armor, g.actors[2].armor), (100, 0));
+        assert!(g.items[0].next > g.time);
+
+        g.hurt(2, 0, 1000, Vec3::ZERO);
+        g.hurt(2, 0, 1000, Vec3::ZERO);
+        assert_eq!(g.actors[0].score, 1);
+        g.hurt(1, 1, 10000, Vec3::ZERO);
+        assert_eq!(g.actors[1].score, -1);
+        g.spawns = vec![(g.actors[0].body.pos, 0.)];
+        g.time = g.actors[2].respawn;
+        g.try_server_spawn(2);
+        assert!(g.actors[2].hp <= 0);
+        g.actors[0].body.pos.y += 80.;
+        g.try_server_spawn(2);
+        assert_eq!(
+            (g.actors[2].hp, g.actors[2].cut, g.actors[2].ammo[2]),
+            (125, 1, 100)
+        );
+    }
+
     #[test]
     fn blocked_shots_misses_empty_and_armor() {
         let mut g = duel();

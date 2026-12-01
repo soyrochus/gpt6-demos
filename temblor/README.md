@@ -1,16 +1,17 @@
 # Temblor
 
-Temblor lets you fight a bot or explore a Quake III Arena map on foot. The browser and native desktop clients share a Rust simulation and wgpu renderer. Both include OpenArena’s *Trial by Error* and support the three ways to play below. [Canonical source on GitHub](https://github.com/soyrochus/gpt6-demos/tree/main/temblor)
+Temblor lets you fight a bot, play against other people or explore a Quake III Arena map on foot. The browser and native desktop clients share a Rust simulation and wgpu renderer. Both include OpenArena’s *Trial by Error* and support the four ways to play below. [Canonical source on GitHub](https://github.com/soyrochus/gpt6-demos/tree/main/temblor)
 
 ## Choose a mode
 
-**Single-player** gives you a private arena in your browser or native app. You choose the map and play **Duel** or **Wander** from the local lobby. **Server mode** means a standalone process hosts **Wander Together**. Each person joins that arena with either client, and browser and native players can see one another.
+**Single-player** gives you a private arena in your browser or native app. You choose the map and play **Duel** or **Wander** from the local lobby. **Server mode** means a standalone process hosts **Wander Together** or **Duel Together**. Each person joins that arena with either client, and browser and native players can see one another.
 
 | Lobby choice | Who is in the arena? | What do you do? | What happens when you press Esc? |
 | --- | --- | --- | --- |
 | **Duel** · single-player | You and one local bot | Collect weapons, ammunition, health and armor. First to five frags wins. | The match pauses, including the bot. **Resume** continues the same score. |
 | **Wander** · single-player | You alone | Explore unarmed. Doors, lifts, jump pads and teleporters work. There are no bots, pickups, or scores. | Your arena pauses. **P** also pauses and opens **Peek** to show your position. |
 | **Wander Together** · server | Everyone who joins the same server | Explore as unarmed walkers. See other players move and ride the same lifts. There are no bots, weapons, or rounds. You can start walking as the first player. | Your controls are released. Other players and the world keep moving, including a lift you are standing on. **Leave arena** frees your place. |
+| **Duel Together** · server | Everyone who joins, all playing for themselves | Fight with the Duel weapons and shared pickups. The first player to five frags wins. You can move and fire while alone. | Your controls are released. You stay in the round and can take damage or respawn while the menu is open. |
 
 **0 · Explore** is a bot level within Duel. The bot still walks around and picks up items, but does not attack. You keep your weapons and can win the match. Choose **Wander** to have the arena to yourself.
 
@@ -21,8 +22,8 @@ Run these commands from the `temblor/` directory.
 | Where you want to play | Browser | Native desktop |
 | --- | --- | --- |
 | **Local Duel or Wander** | Run `./play`, then open the [local single-player lobby](http://127.0.0.1:8080/). | Run `./play-native` to open the local lobby. |
-| **Wander Together on this computer** | With `./run-server.sh` running in another terminal, run `./play-client.sh` and click **Join**. | With the same server running, run `./play-native-client.sh` and click **Join**. |
-| **Wander Together on someone else’s server** | Open the host’s HTTPS URL directly, or pass it to `./play-client.sh`. | Pass the same URL to `./play-native-client.sh`, or enter it in the native lobby. |
+| **Shared arena on this computer** | With `./run-server.sh` running in another terminal, run `./play-client.sh` and click **Join**. | With the same server running, run `./play-native-client.sh` and click **Join**. |
+| **Shared arena on someone else’s server** | Open the host’s HTTPS URL directly, or pass it to `./play-client.sh`. | Pass the same URL to `./play-native-client.sh`, or enter it in the native lobby. |
 
 ### Local Duel and Wander
 
@@ -34,16 +35,25 @@ Use **WASD** to move, the mouse to look, **Space** to jump and **C** to crouch. 
 
 For local browser play, `./play` uses Python 3 to serve the game files. Each browser runs its own arena, even when two people open the same page. Any HTTPS static host can serve `release/`. The [preview gallery](http://localhost:3000/portal/) launched by `./run-all.sh` and the Temblor `bun run dev` command also serve this single-player lobby. The gallery uses base port + 15. If the static demo is already using port 3015, stop it or start the multiplayer server on a different port with `./run-server.sh --bind 127.0.0.1:3016` and pass `http://127.0.0.1:3016/` to either client launcher.
 
-### Wander together
+### Host Wander Together or Duel Together
 
-To host an arena, run `./run-server.sh` and leave that terminal open. The server runs without a game window. To play on the host computer, open a second terminal and start a client from the table above. The default [multiplayer lobby](http://127.0.0.1:3015/) is on the host computer’s loopback address. For other computers, share a reachable URL as described below.
+Choose one mode and leave its server running.
 
-The operator selects the map, player model and capacity at startup. The default is *Trial by Error* with four places and the Major model for every walker. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving and rejoining gives you a fresh walker identity. Press **Ctrl+C** in the host terminal to close the arena for everyone.
+```sh
+./run-server.sh                       # Wander Together
+./run-server.sh --mode duel-together  # Duel Together
+```
+
+To join either mode on the same computer, run `./play-client.sh` for the browser or `./play-native-client.sh` for the desktop app. For a remote arena, append its URL to either command. Click **Join**. The server runs without a game window. The default [multiplayer lobby](http://127.0.0.1:3015/) is on the host computer’s loopback address. For other computers, share a reachable URL as described below.
+
+The operator selects the map, player model and capacity at startup. The default is *Trial by Error* with four places and the Major model for every player. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving and rejoining gives you a fresh player identity. Press **Ctrl+C** in the host terminal to close the arena for everyone.
+
+In **Duel Together**, use the primary mouse button to fire, **1–9** to select a weapon, and **Tab** to see everyone's score. Each frag earns one point. A suicide or world death costs one. If every legal start is occupied, the server reserves your place and spawns you when one clears. During intermission, anyone can click **Rematch** to start a fresh round for everyone still connected.
 
 For a relocatable distribution, run `python3 scripts/package-server.py` on the target platform. Extract the archive from `target/dist/` and keep the executable beside its `release/` directory. Run this command from the extracted directory.
 
 ```sh
-./temblor-server --bind 127.0.0.1:3015 --map maps/oa_rpg3dm2.bsp --max-players 4 --model major
+./temblor-server --mode duel-together --bind 127.0.0.1:3015 --map maps/oa_rpg3dm2.bsp --max-players 4 --model major
 ```
 
 The packaged host needs only the executable and its files. The operator can select 1–64 places and a map from the installed pack, or supply a self-contained replacement with `--arena /path/to/level.pk3 --map maps/level.bsp`. Major is the installed player model.
@@ -65,7 +75,7 @@ temblor.home.arpa {
 
 ## Play on desktop
 
-The native app has a **Local modes** button in the multiplayer lobby and a **Wander Together** button in the local lobby. If you are already in a shared arena, press **Esc** and choose **Leave arena** to reach **Local modes**.
+The native app has a **Local modes** button in the multiplayer lobby and a **Join server** button in the local lobby. If you are already in a shared arena, press **Esc** and choose **Leave arena** to reach **Local modes**.
 
 Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs for offline Duel and solo Wander from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
 

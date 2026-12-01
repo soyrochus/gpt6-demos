@@ -42,7 +42,10 @@ record(1, "64sii", b"textures/test/floor", 0, 1)
 box((-400,-200,-48), (400,200,0), inline=False)
 box((-12,-95,0), (12,-72,120), inline=False)
 box((-12,72,0), (12,85,120), inline=False)
-record(7, "6f4i", -400,-200,-48,400,200,120,0,18,0,3)
+duel = "--duel" in sys.argv[2:]
+if duel:
+    box((240,-200,0), (250,200,120), inline=False)
+record(7, "6f4i", -400,-200,-48,400,200,120,0,24 if duel else 18,0,4 if duel else 3)
 box((-60,-64,40), (60,64,48))
 box((-24,90,0), (24,108,80))
 box((260,-75,0), (302,75,72), visible=False)
@@ -55,6 +58,12 @@ entities = [
     dict(classname="trigger_teleport",model="*3",target="return"),
     dict(classname="target_position",targetname="return",origin="-230 0 30"),
 ]
+if duel:
+    for i, x in [(1,-180),(2,180)]:
+        entities[i]["origin"] = f"{x} -135 42"
+    entities.append(dict(classname="weapon_railgun",origin="-180 -135 32"))
+if "--rocket" in sys.argv[2:]:
+    entities.append(dict(classname="weapon_rocketlauncher",origin="-180 0 32"))
 lumps[0] = ("".join("{\n" + "".join(f'"{k}" "{v}"\n' for k,v in e.items()) + "}\n" for e in entities) + "\0").encode()
 header = bytearray(b"IBSP" + struct.pack("<i",46))
 offset = 144

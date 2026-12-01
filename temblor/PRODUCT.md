@@ -14,4 +14,4 @@ One Rust simulation and wgpu arena renderer serve the static WebAssembly browser
 
 In single-player, the player selects the bundled arena or imports local Quake III Arena archives. **Duel** pairs the player with one bot in a first-to-five match. The arena and both scores must remain legible during movement. **Wander** gives the player the same arena to explore alone and unarmed.
 
-In **Wander Together**, a standalone server hosts one arena and selects its map, capacity and player model. Browser and native players join anonymously and see one another exploring. Doors and lifts continue to move while a player opens the menu. [Modes and launch commands](README.md#play)
+In **Wander Together**, a standalone server hosts one arena and selects its map, capacity and player model. Browser and native players join anonymously and see one another exploring. Doors and lifts continue to move while a player opens the menu. In **Duel Together**, the same server hosts armed human players in a free-for-all to five frags, with shared pickups, individual respawns and a rematch for the whole arena. [Modes and launch commands](README.md#play)

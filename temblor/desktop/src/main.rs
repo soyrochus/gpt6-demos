@@ -172,6 +172,7 @@ impl Desktop {
                 .map(|a| a.prepare(pack, &speakers))
                 .transpose()?;
             let next = match self.ui.mode {
+                Mode::DuelTogether => return Err("Join a Duel Together server to play".into()),
                 Mode::Wander => Session::wander(&self.gpu, pack, &map, SEED)?,
                 Mode::Duel => {
                     if self.actors.is_none() {
@@ -226,6 +227,7 @@ impl Desktop {
     fn clear_online(&mut self) {
         if let Some(connection) = &self.connection {
             connection.pose.send_replace(None);
+            connection.combat.send_replace(serde_json::Value::Null);
         }
         self.pause();
         self.world = None;
@@ -276,7 +278,12 @@ impl Desktop {
                     .as_ref()
                     .map(|a| a.prepare(&mut pack, &speakers))
                     .transpose()?;
-                self.session = Some(Session::together(&self.gpu, &mut pack, &mut models, &map)?);
+                let load = if self.ui.arena.as_ref().is_some_and(|a| a.duel()) {
+                    Session::duel_together
+                } else {
+                    Session::together
+                };
+                self.session = Some(load(&self.gpu, &mut pack, &mut models, &map)?);
                 if let (Some(a), Some(loops)) = (&mut self.audio, ambience) {
                     a.replace(loops);
                 }
@@ -292,7 +299,7 @@ impl Desktop {
                 self.ui.walker_name = name;
                 self.ui.join_state = JoinState::Joined;
                 self.clock = Clock::new();
-                if self.focused {
+                if self.focused && game.online.hud.winner.is_none() {
                     if let Err(message) = self.start(Start::Play) {
                         self.ui.error = message;
                     }
@@ -300,9 +307,15 @@ impl Desktop {
             }
             Event::State(time, snapshot) => {
                 let world = self.world.as_mut().ok_or("Missing initial snapshot")?;
-                world.receive(time, snapshot).map_err(|e| e.to_string())?;
+                let game = &mut self.session.as_mut().ok_or("Missing arena")?.game;
+                world
+                    .install(time, snapshot, game)
+                    .map_err(|e| e.to_string())?;
                 if let Some(info) = &mut self.ui.arena {
                     info.occupancy = world.count();
+                }
+                if game.online.hud.winner.is_some() && self.screen == Screen::Playing {
+                    self.pause();
                 }
             }
             Event::Failed(reason) => {
@@ -338,7 +351,11 @@ impl Desktop {
             .and_then(|_| world.apply(game, now, true))
             .map_err(|e| e.to_string())?;
         if let Some(connection) = &self.connection {
-            connection.pose.send_replace(Some(game.walker_pose()));
+            if game.mode == Mode::DuelTogether {
+                connection.combat.send_replace(game.online.input_message());
+            } else {
+                connection.pose.send_replace(Some(game.walker_pose()));
+            }
         }
         Ok(alpha)
     }
@@ -358,6 +375,14 @@ impl Desktop {
     fn action(&mut self, action: Action) {
         self.ui.error.clear();
         let result = match action {
+            Action::Rematch => {
+                if let (Some(c), Some(s)) = (&self.connection, &self.session) {
+                    if s.game.online.hud.winner.is_some() {
+                        let _ = c.rematch.try_send(s.game.online.hud.round);
+                    }
+                }
+                Ok(())
+            }
             Action::Together => self.open_lobby(),
             Action::Join => {
                 let connect = if self.connection.is_none()
@@ -460,7 +485,7 @@ impl Desktop {
                 let own = e["actor"] == 0;
                 match e["kind"].as_str() {
                     Some("pain") if !own => self.ui.hit_until = g.time + 150,
-                    Some("frag") => {
+                    Some("frag") if g.mode == Mode::Duel => {
                         self.ui.feed = if own {
                             "You fragged the bot"
                         } else {

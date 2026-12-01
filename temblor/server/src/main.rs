@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 mod assets;
+mod duel;
 use assets::{Assets, Config, Selection};
 use axum::{
     body::Body,
@@ -14,11 +15,13 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::VecDeque;
 use std::{
     collections::BTreeMap,
     sync::{Arc, Mutex},
     time::Duration,
 };
+use temblor::duel::Sample;
 use temblor::{game::Game, movement::Body as WalkerBody, walker::Pose};
 use tokio::{
     sync::{watch, Semaphore},
@@ -33,8 +36,13 @@ struct Walker {
     pose: Pose,
     #[serde(skip)]
     seq: u64,
+    #[serde(skip)]
+    ack: u64,
+    #[serde(skip)]
+    queue: VecDeque<Sample>,
 }
 struct Room {
+    round: duel::Round,
     world: Game,
     tick: u64,
     players: BTreeMap<u64, Walker>,
@@ -53,32 +61,53 @@ impl Room {
                 w
             })
             .collect();
-        json!({"tick": self.tick, "walkers": walkers, "movers": self.world.mover_fractions()})
+        let mut frame =
+            json!({"tick":self.tick,"walkers":walkers,"movers":self.world.mover_fractions()});
+        if self.fighting() {
+            frame["duel"] = json!(self.combat_frame());
+        }
+        frame
     }
     fn join(&mut self, model: &str) -> Result<u64, &'static str> {
         if self.players.len() >= self.capacity {
             return Err("Arena full");
         }
         let id = self.next_id;
-        let (p, yaw) = self
-            .world
-            .clear_walker_spawn((id - 1) as usize)
-            .ok_or("Spawn temporarily blocked")?;
+        let pose = if self.fighting() {
+            self.world.add_server_player();
+            let a = self.world.actors.last().unwrap();
+            Pose::from_body(&a.body, a.cut)
+        } else {
+            let (p, yaw) = self
+                .world
+                .clear_walker_spawn((id - 1) as usize)
+                .ok_or("Spawn temporarily blocked")?;
+            Pose::from_body(&WalkerBody::new(p, yaw), 0)
+        };
         self.next_id += 1;
         self.players.insert(
             id,
             Walker {
                 id,
-                name: format!("Walker {id}"),
+                name: format!("{} {id}", if self.fighting() { "Player" } else { "Walker" }),
                 model: model.into(),
                 seq: 0,
-                pose: Pose::from_body(&WalkerBody::new(p, yaw), 0),
+                pose,
+                ack: 0,
+                queue: VecDeque::new(),
             },
         );
+        if self.fighting() {
+            self.record_spawns();
+        }
         Ok(id)
     }
     fn step(&mut self) {
         self.tick += 1;
+        if self.fighting() {
+            self.step_fight();
+            return;
+        }
         let positions = self
             .players
             .values()
@@ -99,6 +128,8 @@ struct Arena {
 enum Request {
     Join { selection: Selection },
     Pose { seq: u64, pose: Pose },
+    Input { round: u64, commands: Vec<Sample> },
+    Rematch { round: u64 },
 }
 async fn info(State(arena): State<Arena>) -> Json<Value> {
     let room = arena.room.lock().unwrap();
@@ -169,7 +200,7 @@ struct Membership<'a> {
 }
 impl Drop for Membership<'_> {
     fn drop(&mut self) {
-        self.arena.room.lock().unwrap().players.remove(&self.id);
+        self.arena.room.lock().unwrap().depart(self.id);
     }
 }
 async fn session(arena: &Arena, socket: &mut WebSocket) -> Result<(), &'static str> {
@@ -204,7 +235,7 @@ async fn session(arena: &Arena, socket: &mut WebSocket) -> Result<(), &'static s
     .await?;
     let mut rate_start = Instant::now();
     let mut messages = 0;
-    let mut last_pose = Instant::now();
+    let mut last_input = Instant::now();
     loop {
         tokio::select! {
             incoming = socket.recv() => {
@@ -219,18 +250,23 @@ async fn session(arena: &Arena, socket: &mut WebSocket) -> Result<(), &'static s
                 }
                 match message {
                     Message::Text(text) => {
-                        let Ok(Request::Pose { seq, pose }) = serde_json::from_str(&text) else {
-                            return Err("Invalid pose");
-                        };
-                        if !pose.valid() {
-                            return Err("Invalid pose");
-                        }
+                        let request = serde_json::from_str(&text).map_err(|_| "Invalid pose or command")?;
                         let mut room = arena.room.lock().unwrap();
-                        let walker = room.players.get_mut(&id).unwrap();
-                        if seq > walker.seq {
-                            walker.seq = seq;
-                            walker.pose = pose;
-                            last_pose = Instant::now();
+                        match request {
+                            Request::Pose {seq, pose} if !room.fighting() && pose.valid() => {
+                                let player = room.players.get_mut(&id).unwrap();
+                                if seq > player.seq {
+                                    player.seq = seq;
+                                    player.pose = pose;
+                                    last_input = Instant::now();
+                                }
+                            }
+                            Request::Input {round, commands} => {
+                                room.inputs(id, round, commands)?;
+                                last_input = Instant::now();
+                            }
+                            Request::Rematch {round} => room.rematch(round)?,
+                            _ => return Err("Invalid pose or command for arena mode"),
                         }
                     }
                     Message::Close(_) => break,
@@ -240,7 +276,7 @@ async fn session(arena: &Arena, socket: &mut WebSocket) -> Result<(), &'static s
             }
             changed = updates.changed() => {
                 if changed.is_err() { break; }
-                if last_pose.elapsed() > Duration::from_secs(10) {
+                if last_input.elapsed() > Duration::from_secs(10) {
                     return Err("Connection timed out");
                 }
                 let latest = updates.borrow_and_update().clone();
@@ -266,6 +302,7 @@ async fn main() -> Result<(), String> {
         assets: Arc::new(assets),
         room: Arc::new(Mutex::new(Room {
             world,
+            round: duel::Round::first(),
             tick: 0,
             players: BTreeMap::new(),
             capacity: config.capacity,
@@ -290,7 +327,12 @@ async fn main() -> Result<(), String> {
         }
     });
     println!(
-        "Wander Together on http://{} — {} ({} places)",
+        "{} on http://{} — {} ({} places)",
+        if config.duel {
+            "Duel Together"
+        } else {
+            "Wander Together"
+        },
         listener.local_addr().map_err(|e| e.to_string())?,
         config.map,
         config.capacity

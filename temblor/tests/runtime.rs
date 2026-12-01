@@ -38,7 +38,7 @@ fn reference_commands() {
         let space = Space {
             world: &world,
             movers: &[],
-            other: None,
+            other: &[],
         };
         let mut b = Body::new(Vec3::Z * 24.125, 0.);
         let mut worst = 0f32;
@@ -180,7 +180,7 @@ fn low_ceiling_blocks_jump_and_standing_up() {
     let space = Space {
         world: &world,
         movers: &[],
-        other: None,
+        other: &[],
     };
     let mut a = Body::new(Vec3::new(0., 0., 24.125), 0.);
     for _ in 0..100 {
@@ -259,7 +259,7 @@ fn jump_crosses_gap_and_oblique_wall_slides() {
     let space = Space {
         world: &world,
         movers: &[],
-        other: None,
+        other: &[],
     };
     let mut body = Body::new(Vec3::new(-160., 0., 24.125), 0.);
     let mut jumped = false;
@@ -284,7 +284,7 @@ fn jump_crosses_gap_and_oblique_wall_slides() {
     let space = Space {
         world: &world,
         movers: &[],
-        other: None,
+        other: &[],
     };
     let mut body = Body::new(Vec3::Z * 24.125, 0.);
     for _ in 0..100 {

@@ -28,6 +28,7 @@ pub enum JoinState {
 
 pub enum Action {
     Together,
+    Rematch,
     Join,
     Local,
     Play,
@@ -141,7 +142,7 @@ impl Interface {
                     .unwrap_or("Trial by Error");
                 if screen == Screen::Playing {
                     if let Some(session) = session {
-                        if session.game.mode == Mode::Duel { self.hud(ui, rect, session, name, scores); }
+                        if session.game.mode != Mode::Wander { self.hud(ui, rect, session, name, scores); }
                     }
                     return;
                 }
@@ -183,6 +184,7 @@ impl Interface {
                             Some(Some(0)) => "You win",
                             Some(Some(_)) => "Bot wins",
                         },
+                        Screen::Together if self.arena.as_ref().is_some_and(|a|a.duel()) => "Duel Together",
                         Screen::Together => "Wander Together",
                         Screen::Controls => "Controls",
                         Screen::Maps => "Local game files",
@@ -198,7 +200,7 @@ impl Interface {
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             action = match screen {
-                                Screen::Together => self.together(ui),
+                                Screen::Together => self.together(ui, session),
                                 Screen::Menu => self.menu(ui, name, session),
                                 Screen::Controls => self.controls(ui, session.is_some()),
                                 Screen::Maps => self.map_picker(ui, maps, selected),
@@ -222,7 +224,7 @@ impl Interface {
                     ui.label("Mode");
                     ui.selectable_value(&mut self.mode, Mode::Duel, "Duel");
                     ui.selectable_value(&mut self.mode, Mode::Wander, "Wander");
-                    ui.button("Wander Together").clicked()
+                    ui.button("Join server").clicked()
                 })
                 .inner;
             if together {
@@ -264,13 +266,14 @@ impl Interface {
         })
         .inner
     }
-    fn together(&mut self, ui: &mut Ui) -> Option<Action> {
+    fn together(&mut self, ui: &mut Ui, session: Option<&Session>) -> Option<Action> {
         if let Some(arena) = &self.arena {
             ui.label(format!(
-                "{}   /   {} / {} walkers{}",
+                "{}   /   {} / {} {}{}",
                 arena.title,
                 arena.occupancy,
                 arena.capacity,
+                if arena.duel() { "players" } else { "walkers" },
                 if arena.occupancy >= arena.capacity {
                     " · Full"
                 } else {
@@ -279,6 +282,13 @@ impl Interface {
             ));
         }
         let joined = self.join_state == JoinState::Joined;
+        let hud = session
+            .filter(|s| s.game.mode == Mode::DuelTogether)
+            .map(|s| &s.game.online.hud);
+        let winner = hud.and_then(|h| h.winner);
+        if let Some(id) = winner {
+            ui.heading(format!("Player {id} wins"));
+        }
         if joined {
             ui.label(&self.walker_name);
         }
@@ -295,6 +305,7 @@ impl Interface {
                 let label = match self.join_state {
                     JoinState::Lobby => "Join",
                     JoinState::Retry => "Rejoin",
+                    JoinState::Joined if winner.is_some() => "Rematch",
                     JoinState::Joined => "Resume",
                     JoinState::Loading => "Joining…",
                 };
@@ -302,7 +313,13 @@ impl Interface {
                     ui.spinner();
                     ui.label(label);
                 } else if primary(ui, label) {
-                    return Some(if joined { Action::Play } else { Action::Join });
+                    return Some(if winner.is_some() {
+                        Action::Rematch
+                    } else if joined {
+                        Action::Play
+                    } else {
+                        Action::Join
+                    });
                 }
                 if joined && ui.button("Leave arena").clicked() {
                     return Some(Action::Leave);
@@ -314,6 +331,10 @@ impl Interface {
             })
             .inner;
         ui.label("WASD move   ·   Mouse look   ·   Space jump   ·   C crouch   ·   Esc menu");
+        if let Some(hud) = hud {
+            ui.label("Mouse fire   ·   1–9 select weapon   ·   Tab scores");
+            standings(ui, hud);
+        }
         action
     }
 
@@ -401,7 +422,11 @@ impl Interface {
             "score",
             Align2::RIGHT_TOP,
             inner.right_top(),
-            format!("You {}   /   Bot {}", a.score, g.actors[1].score),
+            if g.mode == Mode::DuelTogether {
+                format!("{}   /   {} frags", self.walker_name, a.score)
+            } else {
+                format!("You {}   /   Bot {}", a.score, g.actors[1].score)
+            },
         );
         label(
             "health",
@@ -441,21 +466,40 @@ impl Interface {
             p.text(
                 c,
                 Align2::CENTER_CENTER,
-                "Respawning",
+                if a.waiting {
+                    "Waiting for a clear spawn"
+                } else {
+                    "Respawning"
+                },
                 FontId::proportional(24.),
                 INK,
             );
         }
-        if g.time < self.feed_until {
+        let feed = if g.mode == Mode::DuelTogether {
+            &g.online.hud.feed
+        } else {
+            &self.feed
+        };
+        if (g.mode == Mode::DuelTogether && !feed.is_empty()) || g.time < self.feed_until {
             p.text(
                 c + egui::vec2(0., 35.),
                 Align2::CENTER_TOP,
-                &self.feed,
+                feed,
                 FontId::proportional(17.),
                 INK,
             );
         }
-        if scores {
+        if scores && g.mode == Mode::DuelTogether {
+            egui::Area::new(Id::new("network-board"))
+                .anchor(Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ui.ctx(), |ui| {
+                    egui::Frame::popup(ui.style()).show(ui, |ui| {
+                        egui::ScrollArea::vertical()
+                            .max_height(rect.height() * 0.7)
+                            .show(ui, |ui| standings(ui, &g.online.hud));
+                    });
+                });
+        } else if scores {
             label(
                 "board",
                 Align2::CENTER_CENTER,
@@ -466,6 +510,17 @@ impl Interface {
                 ),
             );
         }
+    }
+}
+fn standings(ui: &mut Ui, hud: &temblor::duel::Hud) {
+    ui.strong("Duel Together · First to five");
+    for row in &hud.standings {
+        ui.label(format!(
+            "{}{}    {}",
+            row.name,
+            if row.id == hud.id { " (you)" } else { "" },
+            row.score
+        ));
     }
 }
 fn primary(ui: &mut Ui, label: &str) -> bool {

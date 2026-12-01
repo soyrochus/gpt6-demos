@@ -495,3 +495,48 @@ kbd {
   color: var(--muted);
   font-size: 13px;
 }
+
+#combat-hud {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  color: var(--ink);
+}
+#combat-aim {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+}
+#combat-stats,
+#combat-feed,
+#combat-board {
+  padding: 0.65rem 1rem;
+  background: rgba(15, 18, 16, 0.9);
+}
+#combat-stats {
+  position: absolute;
+  bottom: 1.5rem;
+  left: 1.5rem;
+}
+#combat-feed {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+}
+#combat-feed:empty {
+  display: none;
+}
+#combat-board {
+  position: fixed;
+  z-index: 4;
+  right: 1rem;
+  top: 1rem;
+  max-height: 50vh;
+  overflow-y: auto;
+  color: var(--ink);
+}
+#combat-board ol {
+  margin: 0.5rem 0 0;
+  padding-left: 2rem;
+}

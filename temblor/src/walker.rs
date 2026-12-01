@@ -59,8 +59,14 @@ impl Pose {
 #[derive(Clone, Serialize, Deserialize, PartialEq)]
 pub struct Selection {
     pub protocol: u32,
+    #[serde(default = "default_mode")]
+    pub mode: String,
     pub map: String,
     pub model: String,
     pub arena_hash: String,
     pub model_hash: String,
+}
+
+fn default_mode() -> String {
+    "wander-together".into()
 }

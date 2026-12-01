@@ -33,6 +33,7 @@ pub struct Assets {
 }
 
 pub struct Config {
+    pub duel: bool,
     pub bind: String,
     pub map: String,
     pub model: String,
@@ -41,11 +42,12 @@ pub struct Config {
     pub arena: Option<PathBuf>,
 }
 
-pub const USAGE: &str = "temblor-server [--bind ADDRESS:PORT] [--map maps/NAME.bsp] [--model major] [--max-players 1..64] [--assets RELEASE_DIR] [--arena FILE.pk3]";
+pub const USAGE: &str = "temblor-server [--mode wander-together|duel-together] [--bind ADDRESS:PORT] [--map maps/NAME.bsp] [--model major] [--max-players 1..64] [--assets RELEASE_DIR] [--arena FILE.pk3]";
 impl Config {
     pub fn parse(args: impl Iterator<Item = String>) -> Result<Self, String> {
         let exe = std::env::current_exe().map_err(|e| e.to_string())?;
         let mut config = Self {
+            duel: false,
             bind: "127.0.0.1:3015".into(),
             map: "maps/oa_rpg3dm2.bsp".into(),
             model: "major".into(),
@@ -62,6 +64,13 @@ impl Config {
                 .next()
                 .ok_or_else(|| format!("Missing value for {key}"))?;
             match key.as_str() {
+                "--mode" => {
+                    config.duel = match value.as_str() {
+                        "duel-together" => true,
+                        "wander-together" => false,
+                        _ => return Err(format!("Unknown server mode {value}")),
+                    }
+                }
                 "--bind" => config.bind = value,
                 "--map" => config.map = value,
                 "--model" => config.model = value,
@@ -144,11 +153,23 @@ impl Assets {
             arena.read(&speaker.file)?;
         }
         let mut palette = Palette::load(&map, &mut arena)?;
-        Actors::unarmed(&mut mount("actors.pk3")?, &mut palette)?;
-        let mut world = Game::with_mode(&map, 1, Mode::Wander)?;
+        let mode = if config.duel {
+            Actors::load(&mut mount("actors.pk3")?, &mut palette)?;
+            Mode::DuelTogether
+        } else {
+            Actors::unarmed(&mut mount("actors.pk3")?, &mut palette)?;
+            Mode::Wander
+        };
+        let mut world = Game::with_mode(&map, 1, mode)?;
         world.actors.clear();
         let selection = Selection {
-            protocol: 1,
+            protocol: if config.duel { 2 } else { 1 },
+            mode: if config.duel {
+                "duel-together"
+            } else {
+                "wander-together"
+            }
+            .into(),
             map: config.map.clone(),
             model: config.model.clone(),
             arena_hash: hash(&files["arena.pk3"]),

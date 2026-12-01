@@ -40,6 +40,16 @@ impl Session {
         Ok(session)
     }
 
+    pub fn duel_together(
+        gpu: &Renderer,
+        packs: &mut Vfs,
+        actors: &mut Vfs,
+        name: &str,
+    ) -> Result<Self, String> {
+        let mut s = Self::create(gpu, packs, name, 1, Mode::DuelTogether, Some(actors))?;
+        s.game.external_movers = true;
+        Ok(s)
+    }
     fn create(
         gpu: &Renderer,
         packs: &mut Vfs,
@@ -57,7 +67,7 @@ impl Session {
         }
         let assets = actors
             .map(|pack| match mode {
-                Mode::Duel => crate::models::Actors::load(pack, &mut palette),
+                Mode::Duel | Mode::DuelTogether => crate::models::Actors::load(pack, &mut palette),
                 Mode::Wander => crate::models::Actors::unarmed(pack, &mut palette),
             })
             .transpose()?;

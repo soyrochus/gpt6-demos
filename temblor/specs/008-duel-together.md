@@ -1,12 +1,12 @@
 # 008 — Duel Together
 
-**Status** Proposed. Builds on the existing local Duel rules and the standalone server, browser client and native client from [007 — Wander Together](007-multiplayer-wander.md).
+**Status** Implemented for the standalone server, browser and native desktop clients. Builds on the existing local Duel rules and the standalone server, browser client and native client from [007 — Wander Together](007-multiplayer-wander.md).
 
 Use **Duel Together** in the browser and native lobbies, on the scoreboard and in the operator documentation. In local **Duel**, one human plays a bot. In **Duel Together**, every participant is human and everyone plays in the same round. With four people connected, each has three opponents. Each player keeps an individual score. The first to five frags wins.
 
 ## Hosting and joining
 
-The operator starts one arena in one mode. Add `--mode duel-together` to the existing server command. Starting the server without a mode continues to host Wander Together. From `temblor/`, the proposed command starts Duel Together with the default capacity.
+The operator starts one arena in one mode. Add `--mode duel-together` to the existing server command. Starting the server without a mode continues to host Wander Together. From `temblor/`, this command starts Duel Together with the default capacity.
 
 ```sh
 ./run-server.sh --mode duel-together
@@ -48,3 +48,11 @@ When shipping the feature, update the mode guide and launcher examples to show h
 4. Reach five frags. Verify one winner and identical standings on both clients. Join during intermission, issue simultaneous rematch requests and replay a request from the old round. Verify exactly one fresh round starts and everyone receives the reset state.
 5. Repeat a mixed browser/native session with added latency. Check responsive local movement, reconciliation after a respawn, and consistent damage and score. Exercise duplicate input, a stale round ID, an incompatible handshake and a stalled peer. Record protocol/load results separately from rendered-client walkthroughs.
 6. Run the existing local Duel bot and rematch checks, solo Wander checks, and browser/native Wander Together checks. Verify that starting the server without `--mode duel-together` still opens the unarmed Wander Together lobby.
+
+## Verification
+
+- **Packaged server.** Run `node tests/duel-protocol.mjs` with `TEMBLOR_SERVER` set to the extracted server executable. The Apple Silicon package passed the 1-, 4- and 64-place checks, overflow, reconnect, incompatible handshake, duplicate input, stale round and stalled-peer timeout. A late joiner saw a moving lift and a previously collected pickup. Disconnecting the shooter removed their in-flight rocket. The 64-place run used protocol clients.
+- **Combat and reconciliation.** `cargo test --locked --workspace` covers three-player hitscan, cover, splash, pickup contention, suicide, blocked respawns, acknowledged movement and a winning player leaving before rematch. The round tests check stable identities and reject rematches from a previous round.
+- **Mixed clients.** `node tests/duel-mixed.mjs` exercises a rendered Chromium client, the native transport and simulation, and two protocol participants. Both clients observed five frags and the same winner. The native participant died and respawned. A late arrival received the frozen standings and simultaneous rematch requests produced one new round. The test also passed with `DUEL_DELAY_MS=80`, which delays the browser's incoming and outgoing messages by 80 ms each.
+- **Rendered desktop walkthrough.** Chromium and the macOS desktop executable shared the packaged arena on one Mac with two additional protocol participants and 80 ms of browser delay each way. The native window showed its first-person weapon, health, ammunition, identity and score. At intermission it displayed the same winner and four final scores as Chromium. The next round showed zero scores and the replacement participant.
+- **Existing modes.** The local Duel browser run completed a player win, a bot win and a rematch. Solo Wander, the default Wander Together protocol, the three-browser traversal test and the mixed native/browser Wander session passed.
