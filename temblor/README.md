@@ -18,12 +18,47 @@ In either lobby, choose **Wander** under **Mode**, then click **Wander** to ente
 
 Walk with **WASD**, look with the mouse, jump with **Space**, and crouch with **C**. Doors, lifts, jump pads, and teleporters work while you explore alone and unarmed. **P** opens Peek with your position, **Esc** pauses, and **Return to lobby** lets you choose another mode.
 
-## Play on desktop
+### Wander together
 
-From `temblor/`, run the following command to open the native window. The launcher uses the existing release binary or builds it on first use.
+From `temblor/`, start the standalone server and leave its terminal open.
 
 ```sh
-./play-native
+./run-server.sh
+```
+
+In another terminal in `temblor/`, run `./play-client.sh` to open the [local lobby](http://127.0.0.1:3015/) in your default browser. To join a remote arena, pass its URL, for example `./play-client.sh https://arena.example.org/`. The web client requires a WebGPU-capable browser. Press **Ctrl+C** in the server terminal to stop hosting.
+
+The default arena has four places in *Trial by Error*. Click **Join** to enter as an unarmed Major. Use **WASD**, the mouse, **Space**, and **C** as in solo Wander. **Esc** releases your controls while the other walkers, doors and lifts keep moving. **Leave arena** frees your place. Anyone with the URL can join, and each visit gets a fresh name.
+
+For a relocatable distribution, run `python3 scripts/package-server.py` on the target platform. Extract the archive from `target/dist/` and keep the executable beside its `release/` directory. Run this command from the extracted directory.
+
+```sh
+./temblor-server --bind 127.0.0.1:3015 --map maps/oa_rpg3dm2.bsp --max-players 4 --model major
+```
+
+The packaged host needs only the executable and its files. The operator can select 1–64 places and a map from the installed pack, or supply a self-contained replacement with `--arena /path/to/level.pk3 --map maps/level.bsp`. Major is the installed player model.
+
+**Share a URL.** Keep Temblor on loopback and run Caddy on the same host. For a public hostname, point DNS at that host, allow inbound TCP ports 80 and 443, and run the command below with your hostname. Share the resulting HTTPS URL. Caddy proxies both the browser files and the WebSocket on that origin. [Caddy reverse proxy](https://caddyserver.com/docs/quick-starts/reverse-proxy) · [Automatic HTTPS](https://caddyserver.com/docs/automatic-https)
+
+```sh
+caddy reverse-proxy --from arena.example.org --to 127.0.0.1:3015
+```
+
+For a private LAN, use a hostname that resolves to the proxy on each client. With the example Caddyfile below, run `caddy run --config Caddyfile`, install Caddy’s local **root certificate** as trusted on each participating machine, and visit `https://temblor.home.arpa`. A certificate already trusted by the participants also works. Remote WebGPU requires a trusted HTTPS origin. [Caddy local HTTPS](https://caddyserver.com/docs/automatic-https#local-https)
+
+```caddyfile
+temblor.home.arpa {
+    tls internal
+    reverse_proxy 127.0.0.1:3015
+}
+```
+
+## Play on desktop
+
+From `temblor/`, run the following command to open the native client for solo Wander or a bot duel. The launcher uses the existing release binary or builds it on first use. Multiplayer uses the web client above.
+
+```sh
+./play-native-client.sh
 ```
 
 Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs and runs offline from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.

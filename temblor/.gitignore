@@ -11,3 +11,4 @@
 !release/actors.pk3
 *.bsp
 !assets/source/maps/oa_rpg3dm2.bsp
+__pycache__/

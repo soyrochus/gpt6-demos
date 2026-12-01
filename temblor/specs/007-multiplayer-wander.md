@@ -1,12 +1,12 @@
 # 007 — Wander Together
 
-**Status** Proposed. Depends on the movement, traversal rules, and rendering work in [006 — Single-player Wander](006-singleplayer-wander.md).
+**Status** Implemented and verified with the packaged server and three browser processes on one Mac. The two-machine walkthrough remains open. Movement, traversal, and rendering build on [006 — Single-player Wander](006-singleplayer-wander.md).
 
 The operator starts one headless Temblor server and shares its URL. Anyone who can reach it can click **Join** and walk through the same arena. The first visitor can explore immediately. Subsequent visitors see the people already there and can follow them through the map. The arena stays open as people come and go. All walkers are human and unarmed. There are no accounts, passwords, bots, pickups, firing, or rounds.
 
 ## Running and joining
 
-The proposed launch command below starts the bundled *Trial by Error* map with four places and assigns the bundled Major model to every player.
+The launch command below starts the bundled *Trial by Error* map with four places and assigns the bundled Major model to every player.
 
 ```sh
 temblor-server --bind 0.0.0.0:3015 --map maps/oa_rpg3dm2.bsp --max-players 4 --model major
@@ -44,3 +44,19 @@ For the first release, start with full snapshots at approximately 20 updates per
 4. Use a teleporter or recover from a fall while someone watches. Verify the remote avatar appears at the destination without interpolating through intervening rooms.
 5. Fill the configured places and try another join. Disconnect one visitor abruptly, verify their avatar disappears and their slot becomes available, then rejoin. Confirm that other visitors keep walking throughout and that the returning player sees the current roster and map state.
 6. Exercise an incompatible client, a missing selected asset, and a stalled connection. Verify a clear error or disconnect for the affected visitor and continued service for healthy clients. Record protocol checks, packaged launch results, and the two-machine walkthrough separately.
+
+## Verification record
+
+- **Packaged launch.** The Apple Silicon archive ran from a fresh working directory with its adjacent release files. Three independent Chrome 158 processes joined the generated Lift Court map. The bundled *Trial by Error* map also passed a browser join, full-arena response, leave and retry. Both maps used the packaged Major model and browser Wasm.
+- **Movement and traversal.** The first walker moved while the second browser's model download was held. The walkers turned, crouched, jumped and crossed in the passage over the lift. The client with its menu open continued riding. A third walker saw both riders and the moving lift on entry, then observed the door opening. The first remote pose after teleport appeared at the destination near x = −230. Closing a browser removed its avatar. Rejoining assigned a new identity.
+- **Delay.** The same walkthrough passed over loopback and with 60 ms added to each direction of WebSocket traffic. The third walker joined at 33% and 37% of lift travel respectively. In the delayed run, both local riders and their remote representations were within 0.2 map units of the expected standing height at the sampled instant. The test measures positions supplied to the renderer. Human assessment of motion on a physical LAN remains open.
+- **Protocol and transport.** The protocol checks covered startup with invalid map, model, capacity or missing pack, selection mismatches, capacity enforcement, stale poses, pose ownership, input bounds, the 10-second silent-peer timeout and slot reuse. The browser rejected a corrupted model download before occupying a slot. A separate local TLS check verified HTTPS delivery and two WSS joins through Apache using a test CA trusted by the clients. The Rust workspace passed all 21 tests.
+- **Two-machine walkthrough.** Still pending with two physical machines using a trusted shared HTTPS URL and normal browser security settings. [Remote and LAN setup](../README.md#wander-together)
+
+To repeat the packaged checks from `temblor/`, extract the archive, set `TEMBLOR_SERVER` to the absolute path of its executable, and run the commands below. The browser checks use the repository's Playwright dependency, desktop Chrome and Python 3 to generate the fixture.
+
+```sh
+node tests/together-protocol.mjs
+node tests/together-browser.mjs
+WANDER_DELAY_MS=60 node tests/together-browser.mjs
+```

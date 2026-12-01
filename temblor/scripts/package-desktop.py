@@ -6,45 +6,11 @@ import json
 import platform
 import re
 import shutil
-import subprocess
 import tarfile
 import tempfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-
-
-def output(*args):
-    return subprocess.check_output(args, cwd=ROOT, text=True)
-
-
-def include_notices(destination, packages, target):
-    tree = output("cargo", "tree", "--locked", "-p", "temblor-desktop", "--target",
-                  target, "-e", "normal", "--prefix", "none", "--format", "{p}")
-    linked = {tuple(line.split()[:2]) for line in tree.splitlines()}
-    inventory = []
-    for package in packages:
-        name, version = package["name"], package["version"]
-        if not package["source"] or (name, "v" + version) not in linked:
-            continue
-        source = Path(package["manifest_path"]).parent
-        dest = destination / "crates" / f"{name}-{version}"
-        notices = [p for p in source.iterdir()
-                   if p.name.lower().startswith(("license", "licence", "copying", "copyright", "notice"))]
-        if package["license_file"]:
-            notices.append(source / package["license_file"])
-        if name == "epaint_default_fonts":
-            notices.extend((source / "fonts").glob("*.txt"))
-        for path in notices:
-            to = dest / path.relative_to(source)
-            to.parent.mkdir(parents=True, exist_ok=True)
-            if path.is_dir():
-                shutil.copytree(path, to, dirs_exist_ok=True)
-            else:
-                shutil.copyfile(path, to)
-        inventory.append({"name": name, "version": version, "license": package["license"],
-                          "source": f"https://static.crates.io/crates/{name}/{name}-{version}.crate"})
-    (destination / "dependencies.json").write_text(json.dumps(inventory, indent=2) + "\n")
+from package_notices import ROOT, include_notices, output
 
 
 def main():
@@ -65,7 +31,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         bundle = Path(tmp) / name
         shutil.copytree(ROOT / "release/licenses", bundle / "licenses")
-        include_notices(bundle / "licenses", metadata["packages"], target)
+        include_notices(bundle / "licenses", metadata["packages"], target, "temblor-desktop")
         shutil.copy2(build / "release/temblor-desktop", bundle / "temblor-desktop")
         shutil.copyfile(ROOT / "README.md", bundle / "README.md")
         with tarfile.open(archive, "w:gz") as tar:

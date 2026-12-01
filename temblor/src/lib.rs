@@ -23,3 +23,5 @@ mod peek;
 pub mod renderer;
 #[cfg(any(target_arch = "wasm32", feature = "native-renderer"))]
 pub mod session;
+pub mod speakers;
+pub mod walker;

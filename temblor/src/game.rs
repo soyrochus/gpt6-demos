@@ -76,7 +76,7 @@ impl Actor {
         actor.ammo[2] = 100;
         actor
     }
-    fn walker(pos: Vec3, yaw: f32) -> Self {
+    pub(crate) fn walker(pos: Vec3, yaw: f32) -> Self {
         Self {
             body: Body::new(pos, yaw),
             previous: pos,
@@ -130,6 +130,8 @@ pub enum Mode {
 }
 
 pub struct Game {
+    pub(crate) external_movers: bool,
+    pub(crate) walker_cut: u32,
     pub mode: Mode,
     pub world: World,
     pub nav: Nav,
@@ -260,6 +262,8 @@ impl Game {
             return Err("Map needs at least two clear deathmatch spawns".into());
         }
         let mut g = Self {
+            external_movers: false,
+            walker_cut: 0,
             world,
             nav,
             areas: None,
@@ -622,22 +626,23 @@ impl Game {
         self.sync_movers();
     }
     fn recover_walker(&mut self) {
-        let space = Space {
-            world: &self.world,
-            movers: &self.movers,
-            other: None,
+        let spawn = self.clear_walker_spawn(0);
+        let (pos, yaw) = match spawn {
+            Some(spawn) => spawn,
+            // Hold at the recovery boundary until a shared spawn clears.
+            None if self.external_movers => {
+                let body = &mut self.actors[0].body;
+                body.pos.z = self.dead_z - 1.;
+                body.vel = Vec3::ZERO;
+                return;
+            }
+            None => {
+                self.reset_movers();
+                self.spawns[0]
+            }
         };
-        let spawn = self
-            .spawns
-            .iter()
-            .copied()
-            .find(|(pos, _)| clear_spawn(&space, *pos));
-        let (pos, yaw) = spawn.unwrap_or_else(|| {
-            // Each retained spawn was clear with the doors and lifts at rest.
-            self.reset_movers();
-            self.spawns[0]
-        });
         self.actors[0] = Actor::walker(pos, yaw);
+        self.walker_cut = self.walker_cut.wrapping_add(1);
     }
     fn sync_movers(&mut self) {
         if self.moving.is_empty() {
@@ -649,12 +654,104 @@ impl Game {
             self.offsets[m.model] = m.offset().extend(0.).to_array()
         }
     }
+    pub fn clear_walker_spawn(&self, ordinal: usize) -> Option<(Vec3, f32)> {
+        let space = Space {
+            world: &self.world,
+            movers: &self.movers,
+            other: None,
+        };
+        (0..self.spawns.len())
+            .map(|i| self.spawns[(ordinal % self.spawns.len() + i) % self.spawns.len()])
+            .find(|(pos, _)| clear_spawn(&space, *pos))
+    }
+
+    pub fn advance_shared_movers(&mut self, time: u64, positions: &[Vec3]) {
+        let mut changed = false;
+        for mover in &mut self.moving {
+            changed |= mover.advance(time, positions.iter().copied()) != Vec3::ZERO;
+        }
+        if changed {
+            self.sync_movers();
+        }
+    }
+
+    pub fn walker_pose(&self) -> crate::walker::Pose {
+        let body = &self.actors[0].body;
+        let mut pose = crate::walker::Pose::from_body(body, self.walker_cut);
+        if body.grounded {
+            pose.support = self
+                .moving
+                .iter()
+                .enumerate()
+                .find(|(_, mover)| mover.ride(body.pos, mover.offset()))
+                .map(|(index, mover)| (index, mover.frac));
+        }
+        pose
+    }
+
+    /// Align a delayed rider report with the mover at the snapshot's tick.
+    pub fn walker_position(&self, pose: &crate::walker::Pose) -> Vec3 {
+        let pos = Vec3::from(pose.pos);
+        if let Some((index, fraction)) = pose.support {
+            if let Some(mover) = self.moving.get(index) {
+                let previous = mover.start + mover.travel * fraction;
+                if pose.grounded && mover.ride(pos, previous) {
+                    return pos + (mover.offset() - previous);
+                }
+            }
+        }
+        pos
+    }
+
+    pub fn mover_fractions(&self) -> Vec<f32> {
+        self.moving.iter().map(|m| m.frac).collect()
+    }
+
+    /// Install absolute server transforms. A rider receives only the delta
+    /// since the last installed transform, also when the menu is open.
+    pub fn apply_shared_movers(&mut self, fractions: &[f32], carry: bool) -> Result<(), String> {
+        if fractions.len() != self.moving.len()
+            || !fractions.iter().all(|v| (0.0..=1.0).contains(v))
+        {
+            return Err("Incompatible mover snapshot".into());
+        }
+        let walker = &mut self.actors[0];
+        let mut carried = false;
+        let mut changed = false;
+        for (m, &frac) in self.moving.iter_mut().zip(fractions) {
+            if frac == m.frac {
+                continue;
+            }
+            let old = m.offset();
+            m.frac = frac;
+            changed = true;
+            if carry && !carried && m.ride(walker.body.pos, old) {
+                let delta = m.offset() - old;
+                walker.body.pos += delta;
+                walker.previous += delta;
+                carried = true;
+            }
+        }
+        if changed {
+            self.sync_movers();
+        }
+        Ok(())
+    }
+
     fn move_platforms(&mut self) {
-        let points = [0, 1].map(|i| self.actors.get(i).filter(|a| a.hp > 0).map(|a| a.body.pos));
+        if self.moving.is_empty() {
+            return;
+        }
+        let points: Vec<_> = self
+            .actors
+            .iter()
+            .filter(|a| a.hp > 0)
+            .map(|a| a.body.pos)
+            .collect();
         let mut changed = false;
         for m in &mut self.moving {
             let old = m.offset();
-            let d = m.advance(self.time, points);
+            let d = m.advance(u64::from(self.time), points.iter().copied());
             if d != Vec3::ZERO {
                 changed = true;
                 for a in &mut self.actors {
@@ -673,7 +770,9 @@ impl Game {
             return;
         }
         self.time += 8;
-        self.move_platforms();
+        if !self.external_movers {
+            self.move_platforms();
+        }
         if self.mode == Mode::Wander {
             self.move_actor(0, input, None);
             if self.actors[0].body.pos.z < self.dead_z {
@@ -783,6 +882,7 @@ impl Game {
                     a.body.pos = trigger.target + Vec3::Z * 1.;
                     a.previous = a.body.pos;
                     a.body.vel = Vec3::ZERO;
+                    self.walker_cut = self.walker_cut.wrapping_add(1);
                     self.event("teleport", i, p, "")
                 }
                 "trigger_hurt" => {

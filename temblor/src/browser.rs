@@ -66,6 +66,57 @@ impl Engine {
         self.session = Some(session);
         Ok(report)
     }
+    pub fn load_together(
+        &mut self,
+        packs: &mut Packages,
+        actors: &mut Packages,
+        name: &str,
+    ) -> Result<(), String> {
+        self.session = Some(Session::together(
+            &self.gpu,
+            &mut packs.0,
+            &mut actors.0,
+            name,
+        )?);
+        Ok(())
+    }
+
+    pub fn spawn_walker(&mut self, pose: &str) -> Result<(), String> {
+        let p: crate::walker::Pose = serde_json::from_str(pose).map_err(|e| e.to_string())?;
+        let g = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
+        g.actors[0].body = p.body();
+        g.actors[0].previous = g.actors[0].body.pos;
+        g.walker_cut = p.cut;
+        Ok(())
+    }
+
+    pub fn walker_pose(&self) -> Result<String, String> {
+        let g = &self.session.as_ref().ok_or("Arena unavailable")?.game;
+        Ok(serde_json::to_string(&g.walker_pose()).unwrap())
+    }
+
+    pub fn shared_movers(&mut self, fractions: &[f32], carry: bool) -> Result<(), String> {
+        self.session
+            .as_mut()
+            .ok_or("Arena unavailable")?
+            .game
+            .apply_shared_movers(fractions, carry)
+    }
+
+    pub fn remote_walkers(&mut self, poses: &str) -> Result<(), String> {
+        let poses: Vec<crate::walker::Pose> =
+            serde_json::from_str(poses).map_err(|e| e.to_string())?;
+        let g = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
+        g.actors.truncate(1);
+        for pose in poses {
+            let b = pose.body();
+            let mut actor = crate::game::Actor::walker(b.pos, b.yaw);
+            actor.body = b;
+            g.actors.push(actor);
+        }
+        Ok(())
+    }
+
     pub fn leave(&mut self) {
         self.session = None;
     }

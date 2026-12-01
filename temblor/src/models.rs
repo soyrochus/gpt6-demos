@@ -158,6 +158,12 @@ pub struct Actors {
 }
 impl Actors {
     pub fn load(vfs: &mut Vfs, palette: &mut Palette) -> Result<Self> {
+        Self::load_models(vfs, palette, true)
+    }
+    pub fn unarmed(vfs: &mut Vfs, palette: &mut Palette) -> Result<Self> {
+        Self::load_models(vfs, palette, false)
+    }
+    fn load_models(vfs: &mut Vfs, palette: &mut Palette, armed: bool) -> Result<Self> {
         let mut textures = BTreeMap::new();
         let mut materials = BTreeMap::new();
         let mut skin = |vfs: &mut Vfs, name: &str| {
@@ -239,7 +245,7 @@ impl Actors {
             }
         }
         let mut guns = vec![];
-        for name in WEAPONS {
+        for &name in if armed { WEAPONS.as_slice() } else { &[] } {
             let base = format!("models/weapons2/{name}/{name}");
             let mesh = Mesh::load(vfs, &format!("{base}.md3"), None, &mut skin)?;
             let mut optional = |suffix: &str| {
@@ -366,6 +372,8 @@ impl Actors {
                 } else {
                     23
                 }
+            } else if a.gun == 0 && !a.body.grounded {
+                18
             } else if moving {
                 15
             } else {
@@ -373,7 +381,9 @@ impl Actors {
             }]
             .pose(since_spawn);
             let melee = a.gun == 1;
-            let torso = if elapsed < 350 {
+            let torso = if a.gun == 0 {
+                self.clips[12].pose(since_spawn)
+            } else if elapsed < 350 {
                 self.clips[if melee { 8 } else { 7 }].pose(elapsed)
             } else if since_spawn < 200 {
                 self.clips[10].pose(since_spawn)

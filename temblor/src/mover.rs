@@ -6,7 +6,7 @@ pub struct Mover {
     pub start: Vec3,
     pub travel: Vec3,
     pub frac: f32,
-    pub wait_until: u32,
+    pub wait_until: u64,
     speed: f32,
     wait: u32,
     min: Vec3,
@@ -63,16 +63,16 @@ impl Mover {
     pub fn offset(&self) -> Vec3 {
         self.start + self.travel * self.frac
     }
-    pub fn advance(&mut self, time: u32, actors: [Option<Vec3>; 2]) -> Vec3 {
+    pub fn advance(&mut self, time: u64, actors: impl IntoIterator<Item = Vec3>) -> Vec3 {
         let old = self.offset();
-        let near = actors.into_iter().flatten().any(|p| {
+        let near = actors.into_iter().any(|p| {
             let d = (p - (self.max + old))
                 .max(self.min + old - p)
                 .max(Vec3::ZERO);
             d.truncate().length() < 64. && d.z < 65.
         });
         if near {
-            self.wait_until = time + self.wait
+            self.wait_until = time + u64::from(self.wait)
         }
         let delta = self.speed * 0.008 / self.travel.length();
         self.frac = (self.frac

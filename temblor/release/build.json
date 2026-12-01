@@ -1,6 +1,6 @@
 {
   "engine": "Temblor 0.1.0",
-  "sourceRevision": "fccc5360655e511de88ef2503b96748d21e3d1474cc4594b5fcbc15038206353",
+  "sourceRevision": "a8f18db348c7dee374748d413df6752650abe5eb1c0a938c645d9806a7778204",
   "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
   "bindgen": "0.2.114",
   "files": {
@@ -137,12 +137,20 @@
       "sha256": "3afad4f9fe18c0cd0d0c16dc63e55558328da13d66e2aa2ae2b2668fd8523db7"
     },
     "pkg/temblor.js": {
-      "bytes": 76391,
-      "sha256": "7c90bd1ad37da83c74911aa68ed991ea0f2d1ad9129f2656b5e1d105f69dfdc5"
+      "bytes": 80545,
+      "sha256": "0a2fd3ed2dc210aa8ce5cfbffb48795d55cca93d2cb6a9446afb24a57ab6aec6"
     },
     "pkg/temblor_bg.wasm": {
-      "bytes": 922145,
-      "sha256": "6de8e2a58011223a9ac611f901981e263bba7f5af14fe86f5dc2b87254a33794"
+      "bytes": 962474,
+      "sha256": "32e23a8148881b1aad8bb8c38f9374c398c5dd28214fb83d359b3b39dc78350d"
+    },
+    "together.html": {
+      "bytes": 1194,
+      "sha256": "c8f1f147c0a9e0d617cf7a3edac076f9adc2118b83ba98a6233a0a50fa6c74c1"
+    },
+    "together.js": {
+      "bytes": 10609,
+      "sha256": "5ae1f55f7b7bc0317b00d5bd6e2c4789849c834782bbcae78b2ea1de6a65f22c"
     }
   }
 }
