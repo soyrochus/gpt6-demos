@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="I started GPT6 Demos to explore what I could build with the latest coding models. Temblor put that question to the test with a Rust engine for Quake III Arena maps.">
+  <title>From one jump to a multiplayer arena · GPT6 Demos</title>
+  <style>
+    :root { color-scheme: light; background: #faf8f3; color: #242321; font: 112.5%/1.58 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { max-width: 43rem; margin: auto; padding: clamp(1.25rem, 5vw, 3rem); }
+    header { padding-top: 1rem; }
+    .series, figcaption, footer { font: .83rem/1.5 system-ui, sans-serif; }
+    .series { margin: 0; font-weight: 650; color: #73331e; }
+    h1 { margin: .5rem 0 1rem; font-size: clamp(2.4rem, 6vw, 3.8rem); line-height: 1.02; letter-spacing: -.04em; }
+    h2 { margin: 1.7rem 0 .45rem; font-size: 1.45rem; line-height: 1.2; }
+    p { margin: 0 0 .85rem; }
+    a { color: #79381e; text-underline-offset: .15em; }
+    figure { margin: 1.35rem 0; }
+    img { display: block; width: 100%; height: auto; }
+    figcaption { margin-top: .45rem; color: #504b46; }
+    footer { border-top: 1px solid #bfb6a9; margin-top: 1.65rem; padding-top: .8rem; }
+    footer nav { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; }
+    @media print { :root { background: white; font-size: 11pt; } main { max-width: none; padding: 0; } h2 { break-after: avoid; } figure { break-inside: avoid; } }
+  </style>
+</head>
+<body>
+  <main>
+    <article>
+      <header>
+        <p class="series">GPT6 Demos / Temblor</p>
+        <h1>From one jump to a multiplayer arena</h1>
+      </header>
+      <p>I started GPT6 Demos to answer a question I kept coming back to. With the latest generation of AI models, what can I build now that I’d once have set aside as too much work? I chose Astra as my baseline. Working with a familiar model lets me vary the assignment and see where I need to step in, what I can leave to the coding agent, and how I can tell whether the result works.</p>
+      <p>I pick applications I’d like to use and look for a way to judge each one on its own terms. In Same Spot, I line up an old photograph with the live camera view. Does the saved shot keep the framing I saw on screen? In Dipper, I can check a planet’s position against an independent astronomical reference. I publish the specifications, code and instructions so other people can try the same things and draw their own conclusions. <a href="https://github.com/soyrochus/gpt6-demos/">Explore GPT6 Demos on GitHub.</a></p>
+
+      <h2>Why Quake III Arena?</h2>
+      <p>In 1999, id Software released <i>Quake III Arena</i>, a first-person shooter built around competition. You see the arena through your character’s eyes. In a duel, you and one opponent race for weapons, armor and control of the map. Each time you take the other player out, you score a “frag” and they reappear to fight again. Knowing when the armor will reappear or how to reach a ledge in one jump can matter as much as your aim. You could play against people over a network or practice offline against computer-controlled opponents called bots.</p>
+      <p>Within a year, players were competing for prize money at a Dallas tournament, and Dreamcast owners could join PC players online. The technology also found a life beyond competitive shooters. Raven Software used the same engine, known as id Tech 3, to build the worlds and lightsaber battles of <i>Star Wars Jedi Knight II: Jedi Outcast</i>.</p>
+      <p>In 2005, id released the engine and game source code under the GNU General Public License (GPL). Anyone could read how a jump worked, compile the code and run it. The maps, artwork and sounds sold with Quake III remained commercial game data. <a href="https://github.com/id-Software/Quake-III-Arena">Read id Software’s source release.</a></p>
+
+      <h2>How OpenArena made the maps shareable</h2>
+      <p>OpenArena is a free, standalone first-person shooter. A community of developers, artists and level designers used id’s released engine to build a game with its own arenas, characters and sounds. You can download it and play a deathmatch or capture the flag without owning Quake III. The community also released its maps as open source. Under the GPL, anyone can study how a level was built, change it in a map editor and share their version. <a href="https://openarena.ws/smfnews.php">The OpenArena project</a> · <a href="../notices/openarena-maps.copyright">OpenArena map license</a></p>
+      <p>For Temblor I chose <i>Trial by Error</i>, a Quake III level Robert P. Gove Jr. designed in 2003 and OpenArena distributed with new textures. The repository includes the editable map, where you can see how the author shaped a corridor or placed a jump pad. The game loads a different file, the compiled level, called a <strong>BSP</strong>. Temblor ships that file byte for byte as OpenArena published it. Anyone can load the same arena in both games and compare how the two renderers draw a curve, fit a texture to a wall or light a stairwell. <a href="../assets/source/editable/oa_rpg3dm2.map">Editable source for Trial by Error</a> · <a href="../notices/ENGINE.md">Map credits and provenance</a></p>
+
+      <h2>Would a jump land in the same place?</h2>
+      <p>Consider a single ledge. The renderer draws its edge, the collision code decides whether your feet clear it, and the bot needs to know whether it can follow you up. In a network match your computer has to show your jump as soon as you press the key, while the server works out where you landed. A ledge can look exactly right and still play wrong.</p>
+      <p>For Temblor, I wanted to play an existing map in a browser and have it feel right under my fingers. I specified a <strong>functional port</strong> in Rust. Movement and collisions had to follow Quake’s rules closely enough for familiar jumps to work. I chose a new renderer for browser and desktop and later added a mode for exploring in peace. Running the compiled code from original Quake mods was outside the scope.</p>
+      <p>The original C movement code gave me a way to check the feel of the game. A test gave the C and Rust versions the same inputs in steps of eight milliseconds and compared the player’s position as they accelerated, braked, climbed a step and hit a wall. During a standing jump, the largest difference was 0.144 map units. I’d allowed half a unit.</p>
+
+      <h2>A match you can finish</h2>
+      <p>The first playable target was a browser duel on <i>Trial by Error</i>. You had to be able to find a weapon, fight a bot to five frags and start a rematch. That one round gave the separate pieces of the engine a reason to work together. The bot had to find its way through the same corridors as the player, pick up weapons and land enough shots to win. A browser test played six matches using ordinary keyboard and mouse input. The bot won three.</p>
+      <p>For a second check I used <i>Arena Gate</i> from id’s original Quake III demo. The scene used 18 texture sizes, more than the renderer could draw in one batch. Drawing it in two batches preserved the column texture at its original 66 × 640 pixels. The test completed a match and a rematch on the unchanged map. The lava channel showed exactly where compatibility still fell short. Its texture appeared, but the surface lacked the ripple specified by the original material. <a href="../evidence/README.md#texture-batching">Arena Gate rendering checks</a></p>
+      <p>When the native macOS and Linux clients came along, they shared the browser’s Rust simulation and renderer. I could replay the same inputs and check that the clients agreed on pickups, shots and scores.</p>
+
+      <h2>Two players on a moving lift</h2>
+      <p>I introduced multiplayer in stages. <strong>Wander</strong> let me walk around a map alone. In <strong>Wander Together</strong>, a second player could join through a standalone server. A moving lift was a good early test. If I stepped onto it in the browser, someone in the desktop app should see me ride it. With no combat to account for, a disagreement was easier to trace.</p>
+      <p>Then came <strong>Duel Together</strong>. Now two players could reach for the same pickup or fire at each other. The server had to decide who got the item, which shots hit, where a player respawned and who reached five frags first. Automated clients checked those rules. I also played on a local network to see the match from both sides.</p>
+      <figure>
+        <img src="../../images/temblor-multiplayer.png" width="3454" height="1754" alt="Two Temblor windows, each showing the other player standing across the arena.">
+        <figcaption>Two players face each other during a local-network session. Each window shows the other player’s character.</figcaption>
+      </figure>
+
+      <h2>How much of my time did it take?</h2>
+      <p>The browser and desktop game came together on November 20–22, 2026. Wander and multiplayer followed on November 30 and December 1. Through that release, 19 commits touched Temblor. Looking back, I estimate I spent an average of two hours per commit on design, analysis and checking the results. That puts my own effort at <strong>about 38 hours</strong>.</p>
+      <p>What would I budget for one experienced Rust game-engine developer working from the same specification, with the same source, assets and libraries, without generative AI? My estimate is 350–600 hours for the engine and local game, another 200–350 for the native clients and multiplayer, and 150–250 for testing, compatibility and packaging. That adds up to <strong>700–1,200 hours</strong>, or about 18–30 full-time weeks.</p>
+      <p>On those assumptions, the unassisted build would take roughly <strong>18–32 times as much human effort</strong>. Both sides of that comparison are estimates. The agent also spent time implementing changes and running tests while I could step away. I allow two to three hours of agent runtime per hour of my time, or 76–114 hours in all.</p>
+
+      <h2>Did Temblor meet my expectations?</h2>
+      <p>Yes. I wanted to see whether I could take a complex application, use its original behavior as a starting point, and write a new specification for the game I wanted. A line-by-line migration from C to Rust would have answered a different question. With Temblor I could keep the feel of a jump, add a way for two people to explore without fighting, leave out support for original mod binaries, and let someone join the arena from a browser.</p>
+      <p>The maps were the contract. Someone had designed <i>Trial by Error</i> more than twenty years before Temblor existed. My new engine had to read that level as its author and the OpenArena community had shipped it. Being able to finish a duel on that same map, then invite someone to walk through it with me, showed me I could change what the application does while honoring the work people had already built for it.</p>
+      <p>The part that exceeded my expectations was how much of my own time that took. I would have budgeted months to build and check this version of the game. With Astra, I estimate I spent about 38 hours making design decisions, investigating problems and testing the result. A year ago, I couldn’t have imagined that kind of acceleration on a project where anyone can load the map and judge the work for themselves.</p>
+      <footer>
+        <nav aria-label="Project sources">
+          <a href="../../HOW_THESE_WERE_BUILT.md">About GPT6 Demos</a>
+          <a href="../specs/001-quake3-engine.md">Original engine brief</a>
+          <a href="../evidence/README.md">Test records</a>
+          <a href="../README.md">Play Temblor</a>
+        </nav>
+        <nav aria-label="Quake III Arena history">
+          <a href="https://store.steampowered.com/app/2200/Quake_III_Arena/">The original game</a>
+          <a href="https://www.guinnessworldrecords.com/world-records/545615-youngest-esports-player-to-have-earnings-reported-on-esports-earnings">Dallas tournament record</a>
+          <a href="https://www.guinnessworldrecords.com/world-records/first-first-person-shooter-to-offer-online-multiplayer-on-a-console">Dreamcast and PC play</a>
+          <a href="https://store.steampowered.com/app/6030/">The engine behind Jedi Outcast</a>
+        </nav>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
