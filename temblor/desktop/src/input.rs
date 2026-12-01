@@ -40,11 +40,20 @@ impl Clock {
         self.held.contains(&KeyCode::Tab)
     }
     pub fn advance(&mut self, game: &mut Game, now: Instant) -> f32 {
+        self.advance_with(game, now, |_, _| {})
+    }
+    pub fn advance_with(
+        &mut self,
+        game: &mut Game,
+        now: Instant,
+        mut before_step: impl FnMut(&mut Game, Instant),
+    ) -> f32 {
         if now.duration_since(self.wall) > MAX_DEBT {
             self.wall = now - MAX_DEBT;
         }
         while self.wall + STEP <= now && game.winner.is_none() {
             self.wall += STEP;
+            before_step(game, self.wall);
             let (mut dx, mut dy, mut pressed) = (0., 0., 0);
             while self
                 .pending

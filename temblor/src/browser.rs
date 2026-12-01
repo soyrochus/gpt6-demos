@@ -84,9 +84,7 @@ impl Engine {
     pub fn spawn_walker(&mut self, pose: &str) -> Result<(), String> {
         let p: crate::walker::Pose = serde_json::from_str(pose).map_err(|e| e.to_string())?;
         let g = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
-        g.actors[0].body = p.body();
-        g.actors[0].previous = g.actors[0].body.pos;
-        g.walker_cut = p.cut;
+        g.spawn_walker(&p);
         Ok(())
     }
 
@@ -107,13 +105,7 @@ impl Engine {
         let poses: Vec<crate::walker::Pose> =
             serde_json::from_str(poses).map_err(|e| e.to_string())?;
         let g = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
-        g.actors.truncate(1);
-        for pose in poses {
-            let b = pose.body();
-            let mut actor = crate::game::Actor::walker(b.pos, b.yaw);
-            actor.body = b;
-            g.actors.push(actor);
-        }
+        g.remote_walkers(poses);
         Ok(())
     }
 

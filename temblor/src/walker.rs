@@ -55,3 +55,12 @@ impl Pose {
         b
     }
 }
+
+#[derive(Clone, Serialize, Deserialize, PartialEq)]
+pub struct Selection {
+    pub protocol: u32,
+    pub map: String,
+    pub model: String,
+    pub arena_hash: String,
+    pub model_hash: String,
+}

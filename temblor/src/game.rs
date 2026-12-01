@@ -675,6 +675,23 @@ impl Game {
         }
     }
 
+    pub fn spawn_walker(&mut self, pose: &crate::walker::Pose) {
+        let local = &mut self.actors[0];
+        local.body = pose.body();
+        local.previous = local.body.pos;
+        self.walker_cut = pose.cut;
+    }
+
+    pub fn remote_walkers(&mut self, poses: impl IntoIterator<Item = crate::walker::Pose>) {
+        self.actors.truncate(1);
+        for pose in poses {
+            let body = pose.body();
+            let mut actor = Actor::walker(body.pos, body.yaw);
+            actor.body = body;
+            self.actors.push(actor);
+        }
+    }
+
     pub fn walker_pose(&self) -> crate::walker::Pose {
         let body = &self.actors[0].body;
         let mut pose = crate::walker::Pose::from_body(body, self.walker_cut);

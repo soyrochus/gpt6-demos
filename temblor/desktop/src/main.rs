@@ -2,6 +2,7 @@
 mod audio;
 mod input;
 mod peek;
+mod together;
 mod ui;
 
 use audio::Audio;
@@ -14,12 +15,12 @@ use temblor::{
     renderer::Renderer,
     session::{self, Session},
 };
-use ui::{Action, Interface, ORANGE};
+use ui::{Action, Interface, JoinState, ORANGE};
 use winit::{
     application::ApplicationHandler,
     dpi::LogicalSize,
     event::{DeviceEvent, DeviceId, ElementState, MouseButton, MouseScrollDelta, WindowEvent},
-    event_loop::{ActiveEventLoop, EventLoop},
+    event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy},
     keyboard::{KeyCode, PhysicalKey},
     window::{CursorGrabMode, Window, WindowId},
 };
@@ -29,6 +30,7 @@ const ACTORS: &[u8] = include_bytes!("../../assets/actors.pk3");
 const SEED: u32 = 1813;
 #[derive(Copy, Clone, PartialEq, Eq)]
 enum Screen {
+    Together,
     Menu,
     Controls,
     Maps,
@@ -47,6 +49,10 @@ struct Import {
     selected: usize,
 }
 struct Desktop {
+    wake: EventLoopProxy<()>,
+    connection: Option<together::Connection>,
+    connected_address: String,
+    world: Option<together::World>,
     window: Arc<Window>,
     gpu: Renderer,
     ctx: egui::Context,
@@ -68,7 +74,7 @@ fn bundled(name: &str, bytes: &[u8]) -> Result<Vfs, String> {
     Ok(pack)
 }
 impl Desktop {
-    fn new(window: Arc<Window>) -> Result<Self, String> {
+    fn new(window: Arc<Window>, wake: EventLoopProxy<()>) -> Result<Self, String> {
         let size = window.inner_size();
         let instance = wgpu::Instance::new(&wgpu::InstanceDescriptor::default());
         let surface = instance
@@ -97,6 +103,10 @@ impl Desktop {
             })
             .ok();
         Ok(Self {
+            wake,
+            connection: None,
+            connected_address: String::new(),
+            world: None,
             window,
             gpu,
             ctx,
@@ -128,7 +138,11 @@ impl Desktop {
         if let Some(s) = &mut self.session {
             s.game.release_controls();
         }
-        self.screen = Screen::Menu;
+        self.screen = if self.world.is_some() {
+            Screen::Together
+        } else {
+            Screen::Menu
+        };
         self.clock = Clock::new();
         let _ = self.window.set_cursor_grab(CursorGrabMode::None);
         self.window.set_cursor_visible(true);
@@ -203,6 +217,131 @@ impl Desktop {
         }
         Ok(())
     }
+    fn fail_online(&mut self, message: String) {
+        self.connection = None;
+        self.clear_online();
+        self.ui.error = message;
+        self.ui.join_state = JoinState::Retry;
+    }
+    fn clear_online(&mut self) {
+        if let Some(connection) = &self.connection {
+            connection.pose.send_replace(None);
+        }
+        self.pause();
+        self.world = None;
+        self.session = None;
+        if let Some(audio) = &mut self.audio {
+            audio.replace(Default::default());
+        }
+        self.ui.walker_name.clear();
+        self.ui.join_state = JoinState::Lobby;
+        self.screen = Screen::Together;
+    }
+    fn open_lobby(&mut self) -> Result<(), String> {
+        self.clear_online();
+        self.connection = None;
+        self.ui.arena = None;
+        self.connected_address = self.ui.address.trim().to_owned();
+        let wake = self.wake.clone();
+        self.connection = Some(
+            together::Connection::open(&self.connected_address, move || {
+                let _ = wake.send_event(());
+            })
+            .map_err(|e| e.to_string())?,
+        );
+        Ok(())
+    }
+    fn online_event(&mut self, event: together::Event) -> Result<(), String> {
+        use together::Event;
+        match event {
+            Event::Lobby(info) => {
+                self.ui.arena = Some(info);
+                if self.ui.join_state == JoinState::Lobby {
+                    self.ui.error.clear();
+                }
+            }
+            Event::Prepare {
+                map,
+                arena,
+                actors,
+                ready,
+            } => {
+                let mut pack = Vfs::default();
+                pack.mount("arena.pk3", arena)?;
+                let mut models = Vfs::default();
+                models.mount("actors.pk3", actors)?;
+                let speakers = session::speakers(&mut pack, &map)?;
+                let ambience = self
+                    .audio
+                    .as_ref()
+                    .map(|a| a.prepare(&mut pack, &speakers))
+                    .transpose()?;
+                self.session = Some(Session::together(&self.gpu, &mut pack, &mut models, &map)?);
+                if let (Some(a), Some(loops)) = (&mut self.audio, ambience) {
+                    a.replace(loops);
+                }
+                ready
+                    .send(())
+                    .map_err(|_| "Connection closed while loading".to_string())?;
+            }
+            Event::Joined(id, snapshot) => {
+                let game = &mut self.session.as_mut().ok_or("Arena unavailable")?.game;
+                let (world, name) =
+                    together::World::join(id, snapshot, game).map_err(|e| e.to_string())?;
+                self.world = Some(world);
+                self.ui.walker_name = name;
+                self.ui.join_state = JoinState::Joined;
+                self.clock = Clock::new();
+                if self.focused {
+                    if let Err(message) = self.start(Start::Play) {
+                        self.ui.error = message;
+                    }
+                }
+            }
+            Event::State(time, snapshot) => {
+                let world = self.world.as_mut().ok_or("Missing initial snapshot")?;
+                world.receive(time, snapshot).map_err(|e| e.to_string())?;
+                if let Some(info) = &mut self.ui.arena {
+                    info.occupancy = world.count();
+                }
+            }
+            Event::Failed(reason) => {
+                self.clear_online();
+                self.ui.join_state = JoinState::Retry;
+                self.ui.error = reason;
+            }
+        }
+        Ok(())
+    }
+    fn poll_online(&mut self) {
+        while let Some(event) = self
+            .connection
+            .as_mut()
+            .and_then(|c| c.events.try_recv().ok())
+        {
+            if let Err(message) = self.online_event(event) {
+                self.fail_online(message);
+                break;
+            }
+        }
+    }
+    fn advance_online(&mut self, now: Instant) -> Result<f32, String> {
+        let world = self.world.as_mut().expect("joined arena");
+        let game = &mut self.session.as_mut().expect("loaded arena").game;
+        let mut result = Ok(());
+        let alpha = self.clock.advance_with(game, now, |g, time| {
+            if result.is_ok() {
+                result = world.apply(g, time, false);
+            }
+        });
+        result
+            .and_then(|_| world.apply(game, now, true))
+            .map_err(|e| e.to_string())?;
+        if let Some(connection) = &self.connection {
+            connection.pose.send_replace(Some(game.walker_pose()));
+        }
+        Ok(alpha)
+    }
     fn choose_files(&mut self) -> Result<(), String> {
         let Some(paths) = rfd::FileDialog::new()
             .set_parent(self.window.as_ref())
@@ -219,6 +358,33 @@ impl Desktop {
     fn action(&mut self, action: Action) {
         self.ui.error.clear();
         let result = match action {
+            Action::Together => self.open_lobby(),
+            Action::Join => {
+                let connect = if self.connection.is_none()
+                    || self.connected_address != self.ui.address.trim()
+                {
+                    self.open_lobby()
+                } else {
+                    Ok(())
+                };
+                connect
+                    .and_then(|_| {
+                        self.connection
+                            .as_ref()
+                            .unwrap()
+                            .join()
+                            .map_err(|e| e.to_string())
+                    })
+                    .map(|_| self.ui.join_state = JoinState::Loading)
+            }
+            Action::Leave if self.world.is_some() => self.open_lobby(),
+            Action::Local => {
+                self.clear_online();
+                self.connection = None;
+                self.screen = Screen::Menu;
+                Ok(())
+            }
+            Action::Back if self.screen == Screen::Together => Ok(()),
             Action::Play => self.start(Start::Play),
             Action::Leave => {
                 self.session = None;
@@ -267,14 +433,26 @@ impl Desktop {
     }
     /// Returns true once the window surface has presented a frame.
     fn redraw(&mut self) -> Result<bool, String> {
+        self.poll_online();
+        let now = Instant::now();
+        let mut alpha = 1.;
+        if self.world.is_some() {
+            match self.advance_online(now) {
+                Ok(a) => alpha = a,
+                Err(e) => {
+                    self.fail_online(e);
+                }
+            }
+        }
         let size = self.window.inner_size();
         if size.width == 0 || size.height == 0 {
             return Ok(false);
         }
-        let mut alpha = 1.;
         if self.screen == Screen::Playing {
             let g = &mut self.session.as_mut().unwrap().game;
-            alpha = self.clock.advance(g, Instant::now());
+            if self.world.is_none() {
+                alpha = self.clock.advance(g, now);
+            }
             if let Some(audio) = &mut self.audio {
                 audio.update(g, self.ui.volume);
             }
@@ -302,6 +480,9 @@ impl Desktop {
                 self.pause();
                 alpha = 1.;
             }
+        }
+        if self.world.is_some() && self.screen != Screen::Playing {
+            self.session.as_mut().unwrap().game.events.clear();
         }
         let Some(frame) = self.gpu.acquire()? else {
             self.window.request_redraw();
@@ -422,7 +603,7 @@ impl Desktop {
                     } else {
                         self.action(Action::Back);
                     }
-                } else if down && key == KeyCode::KeyP {
+                } else if down && key == KeyCode::KeyP && self.world.is_none() {
                     match self.screen {
                         Screen::Playing | Screen::Controls | Screen::Menu => {
                             self.action(Action::Peek)
@@ -482,8 +663,9 @@ fn read_import(paths: Vec<PathBuf>) -> Result<Import, String> {
         selected: 0,
     })
 }
-#[derive(Default)]
 struct App {
+    wake: EventLoopProxy<()>,
+    address: Option<String>,
     check_bundle: bool,
     desktop: Option<Desktop>,
     error: Option<String>,
@@ -501,9 +683,13 @@ impl ApplicationHandler for App {
         );
         match window
             .map_err(|e| e.to_string())
-            .and_then(|w| Desktop::new(Arc::new(w)))
+            .and_then(|w| Desktop::new(Arc::new(w), self.wake.clone()))
         {
-            Ok(d) => {
+            Ok(mut d) => {
+                if let Some(address) = self.address.take() {
+                    d.ui.address = address;
+                    d.action(Action::Together);
+                }
                 d.window.request_redraw();
                 self.desktop = Some(d);
             }
@@ -511,6 +697,18 @@ impl ApplicationHandler for App {
                 self.error = Some(e);
                 ev.exit();
             }
+        }
+    }
+    fn user_event(&mut self, _: &ActiveEventLoop, _: ()) {
+        if let Some(d) = &mut self.desktop {
+            d.poll_online();
+            // The window system can suppress redraws when minimized.
+            if d.screen != Screen::Playing && d.world.is_some() {
+                if let Err(e) = d.advance_online(Instant::now()) {
+                    d.fail_online(e);
+                }
+            }
+            d.window.request_redraw();
         }
     }
     fn window_event(&mut self, ev: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
@@ -557,12 +755,28 @@ impl ApplicationHandler for App {
     }
 }
 fn main() -> Result<(), String> {
+    let mut address = None;
+    let mut check_bundle = false;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--check-bundle" => check_bundle = true,
+            "--server" => {
+                address = Some(
+                    args.next()
+                        .ok_or("--server requires an HTTP or HTTPS URL")?,
+                )
+            }
+            _ => return Err(format!("Unknown option {arg}")),
+        }
+    }
     let event_loop = EventLoop::new().map_err(|e| e.to_string())?;
     let mut app = App {
-        check_bundle: std::env::args_os()
-            .skip(1)
-            .any(|arg| arg == "--check-bundle"),
-        ..Default::default()
+        wake: event_loop.create_proxy(),
+        address,
+        check_bundle,
+        desktop: None,
+        error: None,
     };
     event_loop.run_app(&mut app).map_err(|e| e.to_string())?;
     app.error.map_or(Ok(()), Err)

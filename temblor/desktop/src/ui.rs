@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-use crate::{peek::Peek, Screen};
+use crate::{peek::Peek, together::Arena, Screen};
 use egui::{self, Align2, Color32, FontId, Id, Pos2, Rect, RichText, Stroke, Ui, Vec2};
 use temblor::{
     game::{Mode, NAMES},
@@ -18,7 +18,18 @@ const LEVELS: [&str; 6] = [
     "5 · Expert",
 ];
 
+#[derive(PartialEq, Eq)]
+pub enum JoinState {
+    Lobby,
+    Loading,
+    Joined,
+    Retry,
+}
+
 pub enum Action {
+    Together,
+    Join,
+    Local,
     Play,
     Controls,
     ChooseFiles,
@@ -28,6 +39,10 @@ pub enum Action {
     Peek,
 }
 pub struct Interface {
+    pub address: String,
+    pub arena: Option<Arena>,
+    pub join_state: JoinState,
+    pub walker_name: String,
     pub level: u8,
     pub mode: Mode,
     pub sensitivity: f32,
@@ -67,6 +82,10 @@ impl Interface {
             img.as_raw(),
         );
         Self {
+            address: crate::together::LOCAL.into(),
+            arena: None,
+            join_state: JoinState::Lobby,
+            walker_name: String::new(),
             level: 3,
             mode: Mode::Duel,
             sensitivity: 1.,
@@ -164,6 +183,7 @@ impl Interface {
                             Some(Some(0)) => "You win",
                             Some(Some(_)) => "Bot wins",
                         },
+                        Screen::Together => "Wander Together",
                         Screen::Controls => "Controls",
                         Screen::Maps => "Local game files",
                         _ => unreachable!(),
@@ -178,6 +198,7 @@ impl Interface {
                         .auto_shrink([false, true])
                         .show(ui, |ui| {
                             action = match screen {
+                                Screen::Together => self.together(ui),
                                 Screen::Menu => self.menu(ui, name, session),
                                 Screen::Controls => self.controls(ui, session.is_some()),
                                 Screen::Maps => self.map_picker(ui, maps, selected),
@@ -196,11 +217,17 @@ impl Interface {
     }
     fn menu(&mut self, ui: &mut Ui, name: &str, session: Option<&Session>) -> Option<Action> {
         if session.is_none() {
-            ui.horizontal(|ui| {
-                ui.label("Mode");
-                ui.selectable_value(&mut self.mode, Mode::Duel, "Duel");
-                ui.selectable_value(&mut self.mode, Mode::Wander, "Wander");
-            });
+            let together = ui
+                .horizontal(|ui| {
+                    ui.label("Mode");
+                    ui.selectable_value(&mut self.mode, Mode::Duel, "Duel");
+                    ui.selectable_value(&mut self.mode, Mode::Wander, "Wander");
+                    ui.button("Wander Together").clicked()
+                })
+                .inner;
+            if together {
+                return Some(Action::Together);
+            }
         }
         let subtitle = match session {
             _ if self.mode == Mode::Wander => format!("{name}   /   Solo exploration"),
@@ -237,6 +264,59 @@ impl Interface {
         })
         .inner
     }
+    fn together(&mut self, ui: &mut Ui) -> Option<Action> {
+        if let Some(arena) = &self.arena {
+            ui.label(format!(
+                "{}   /   {} / {} walkers{}",
+                arena.title,
+                arena.occupancy,
+                arena.capacity,
+                if arena.occupancy >= arena.capacity {
+                    " · Full"
+                } else {
+                    ""
+                }
+            ));
+        }
+        let joined = self.join_state == JoinState::Joined;
+        if joined {
+            ui.label(&self.walker_name);
+        }
+        if joined || self.join_state == JoinState::Loading {
+            ui.label(&self.address);
+        } else {
+            ui.horizontal(|ui| {
+                ui.label("Server");
+                ui.text_edit_singleline(&mut self.address);
+            });
+        }
+        let action = ui
+            .horizontal_wrapped(|ui| {
+                let label = match self.join_state {
+                    JoinState::Lobby => "Join",
+                    JoinState::Retry => "Rejoin",
+                    JoinState::Joined => "Resume",
+                    JoinState::Loading => "Joining…",
+                };
+                if self.join_state == JoinState::Loading {
+                    ui.spinner();
+                    ui.label(label);
+                } else if primary(ui, label) {
+                    return Some(if joined { Action::Play } else { Action::Join });
+                }
+                if joined && ui.button("Leave arena").clicked() {
+                    return Some(Action::Leave);
+                }
+                if !joined && ui.button("Local modes").clicked() {
+                    return Some(Action::Local);
+                }
+                None
+            })
+            .inner;
+        ui.label("WASD move   ·   Mouse look   ·   Space jump   ·   C crouch   ·   Esc menu");
+        action
+    }
+
     fn controls(&mut self, ui: &mut Ui, loaded: bool) -> Option<Action> {
         if self.mode == Mode::Duel {
             self.level_picker(ui);

@@ -26,7 +26,7 @@ From `temblor/`, start the standalone server and leave its terminal open.
 ./run-server.sh
 ```
 
-In another terminal in `temblor/`, run `./play-client.sh` to open the [local lobby](http://127.0.0.1:3015/) in your default browser. To join a remote arena, pass its URL, for example `./play-client.sh https://arena.example.org/`. The web client requires a WebGPU-capable browser. Press **Ctrl+C** in the server terminal to stop hosting.
+In a second terminal in `temblor/`, run `./play-client.sh` for the [browser lobby](http://127.0.0.1:3015/) or `./play-native-client.sh` for the native lobby. Click **Join** in either window. Both clients use the same arena, so a native player and a browser player can walk together. To join a remote arena, pass its HTTP or HTTPS URL to either script, for example `./play-native-client.sh https://arena.example.org/`. The web client requires a WebGPU-capable browser. Press **Ctrl+C** in the server terminal to stop hosting.
 
 The default arena has four places in *Trial by Error*. Click **Join** to enter as an unarmed Major. Use **WASD**, the mouse, **Space**, and **C** as in solo Wander. **Esc** releases your controls while the other walkers, doors and lifts keep moving. **Leave arena** frees your place. Anyone with the URL can join, and each visit gets a fresh name.
 
@@ -55,13 +55,13 @@ temblor.home.arpa {
 
 ## Play on desktop
 
-From `temblor/`, run the following command to open the native client for solo Wander or a bot duel. The launcher uses the existing release binary or builds it on first use. Multiplayer uses the web client above.
+From `temblor/`, run the following command to open the native Wander Together lobby. It initially selects the local server. You can edit the server URL before joining. **Local modes** opens solo Wander and Duel. The original `./play-native` launcher opens the local lobby directly.
 
 ```sh
 ./play-native-client.sh
 ```
 
-Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs and runs offline from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
+Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs and runs offline from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
 
 Click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. Escape or switching to another window pauses the match and releases the mouse. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
 
@@ -76,7 +76,7 @@ Open a successful tagged run in [Temblor desktop builds](https://github.com/soyr
 | Linux x86-64 | `tar -xzf temblor-v1.2.3-linux-x86_64.tar.gz` | `./temblor-v1.2.3-linux-x86_64/temblor-desktop` |
 | macOS Apple Silicon | `tar -xzf temblor-v1.2.3-macos-arm64.tar.gz` | `./temblor-v1.2.3-macos-arm64/temblor-desktop` |
 
-Both archives include the executable and license notices. Linux builds target Ubuntu 24.04 and compatible distributions with GTK 3, ALSA and a Vulkan driver.
+Both archives include the executable and license notices. With a build that includes Wander Together, choose it in the lobby or run the executable with `--server https://arena.example.org/`. Linux builds target Ubuntu 24.04 and compatible distributions with GTK 3, ALSA and a Vulkan driver.
 
 ## Where to download free PK3 files
 

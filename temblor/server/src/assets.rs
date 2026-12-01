@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 use axum::body::Bytes;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs,
     path::{Path, PathBuf},
 };
+pub use temblor::walker::Selection;
 use temblor::{
     bsp::Map,
     content::Vfs,
@@ -23,15 +24,6 @@ struct Entry {
 #[derive(Deserialize)]
 struct Manifest {
     files: BTreeMap<String, Entry>,
-}
-
-#[derive(Clone, Serialize, Deserialize, PartialEq)]
-pub struct Selection {
-    pub protocol: u32,
-    pub map: String,
-    pub model: String,
-    pub arena_hash: String,
-    pub model_hash: String,
 }
 
 pub struct Assets {
