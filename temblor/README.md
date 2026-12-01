@@ -13,6 +13,8 @@ Temblor lets you fight a bot, play against other people or explore a Quake III A
 | **Wander Together** · server | Everyone who joins the same server | Explore as unarmed walkers. See other players move and ride the same lifts. There are no bots, weapons, or rounds. You can start walking as the first player. | Your controls are released. Other players and the world keep moving, including a lift you are standing on. **Leave arena** frees your place. |
 | **Duel Together** · server | Everyone who joins, all playing for themselves | Fight with the Duel weapons and shared pickups. The first player to five frags wins. You can move and fire while alone. | Your controls are released. You stay in the round and can take damage or respawn while the menu is open. |
 
+In all four modes, press **R** to release the mouse. You can switch windows while the arena stays active. Click inside the arena to take control again. That click only captures the mouse. **Esc** opens the usual pause or server menu.
+
 **0 · Explore** is a bot level within Duel. The bot still walks around and picks up items, but does not attack. You keep your weapons and can win the match. Choose **Wander** to have the arena to yourself.
 
 ## Play
@@ -45,6 +47,10 @@ Choose one mode and leave its server running.
 ```
 
 To join either mode on the same computer, run `./play-client.sh` for the browser or `./play-native-client.sh` for the desktop app. For a remote arena, append its URL to either command. Click **Join**. The server runs without a game window. The default [multiplayer lobby](http://127.0.0.1:3015/) is on the host computer’s loopback address. For other computers, share a reachable URL as described below.
+
+![Two Temblor windows show opposing first-person views, with the other player visible in each.](../images/temblor-multiplayer.png)
+
+*Duel Together on a local network. Each window shows one player’s view of the other across the arena.*
 
 The operator selects one mode, map, player model and capacity at startup. The headless server uses no player slot. To play as the host, join with a client. The default is *Trial by Error* with four places and the Major model for every player. Each client loads the server’s selected assets. Anyone who can reach the server can join without an account. Leaving frees your place. Rejoining gives you a fresh identity and, in Duel Together, a score of zero. Press **Ctrl+C** in the host terminal to close the arena for everyone.
 
@@ -79,7 +85,7 @@ The native app has a **Local modes** button in the multiplayer lobby and a **Joi
 
 Use Rust 1.100.0. On Ubuntu, install the native build dependencies with `sudo apt install build-essential pkg-config libgtk-3-dev libssl-dev libasound2-dev libwayland-dev libxkbcommon-dev libx11-dev`. On an Apple Silicon Mac, install the Xcode Command Line Tools with `xcode-select --install`. The first build needs internet access to fetch crates. The executable at `target/release/temblor-desktop` embeds the arena and actor packs for offline Duel and solo Wander from any directory. Linux uses a Vulkan-capable graphics driver on Wayland or X11. macOS uses Metal.
 
-In the local lobby, choose **Duel** and click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. Escape or switching to another window pauses the match and releases the mouse. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
+In the local lobby, choose **Duel** and click **Play** for a Standard duel. The movement, weapons, bot levels and Peek controls match the browser version. While the game has the mouse, Escape or switching windows pauses the local match. Press **R** before switching windows to keep it running. **Resume** recaptures it. To play another arena, click **Load local game files**, select the map and its companion PK3s together, choose a map and click **Play selected map**. Canceling the chooser or encountering a load error keeps your previous match available.
 
 The Linux package passed an offline Duel and rematch. On Apple Silicon, the native client played both shared modes with Chromium. The offline macOS package check and verification of both downloads from a single tagged build remain open. [Desktop verification record](evidence/README.md#native-desktop-ui)
 
@@ -165,6 +171,6 @@ cargo install wasm-bindgen-cli --version 0.2.114 --locked
 
 With the release server running, use `bun install --frozen-lockfile`, then `npm run test:browser`, `node tests/import.mjs`, `node tests/route.mjs`, `node tests/standard.mjs`, `node tests/peek.mjs`, `node tests/texture-batches.mjs`, `node tests/detail.mjs` and `RENDER_MODE=performance MATCHES=6 node tests/match.mjs`. The detail check uses FFmpeg to encode the combat sequence. Set `BASELINE_URL` to a server running the previous release for paired camera captures. Set `HEADLESS=1` for a headless hardware match. The match driver uses real keyboard and relative mouse input. Set `TEMBLOR_URL` to test another static deployment. Build output hashes are in [release/build.json](release/build.json). Package provenance and source revisions are in [notices/ENGINE.md](notices/ENGINE.md).
 
-Simulation runs in 8 ms steps, with 320 units/s ground speed, gravity 800, friction 6, ground acceleration 10 and air acceleration 1. The host consumes timestamped input at step boundaries, interpolates actor positions and caps accumulated frame debt at 120 ms. Focus loss clears controls. It freezes a single-player session, while a shared arena continues running on its server. Tests exercise the same command interface as the player and bot.
+Simulation runs in 8 ms steps, with 320 units/s ground speed, gravity 800, friction 6, ground acceleration 10 and air acceleration 1. The host consumes timestamped input at step boundaries, interpolates actor positions and caps accumulated frame debt at 120 ms. Losing focus during captured play clears controls and pauses a local session. Releasing the mouse with **R** keeps the local simulation active. Shared arenas run on the server throughout. Tests exercise the same command interface as the player and bot.
 
 Original project code is GPL-2.0-or-later. For an older release, use the repository revision containing the matching Wasm SHA-256 in `release/build.json`.

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import init, { Engine, Packages } from "./pkg/temblor.js";
+import { mouseRelease } from "./mouse-release.js";
 import { PeekMap } from "./peek.js";
 import { ArenaAudio } from "./audio.js";
 const $ = (id) => document.getElementById(id),
   canvas = $("arena"),
   audio = new ArenaAudio(),
   peek = new PeekMap($("peekCanvas"), $("peekYou"), $("peekBot"));
+const mouse = mouseRelease(canvas);
 let resumeAfterPeek = false;
+let backgroundTimer;
 const lobbyLevel = $("lobbyLevel"), controlsLevel = $("controlsLevel");
 controlsLevel.replaceChildren(...Array.from(lobbyLevel.options, option => option.cloneNode(true)));
 lobbyLevel.value = controlsLevel.value = "3";
@@ -107,6 +110,8 @@ showMode();
 function pause(message = "Click Resume to capture the mouse.") {
   if (active && state?.winner == null) engine.release_controls();
   active = false;
+  mouse.reset();
+  clearInterval(backgroundTimer);
   clearInput();
   pauseAudio();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
@@ -334,21 +339,37 @@ $("files").addEventListener("close", () => {
   }
 });
 document.addEventListener("pointerlockchange", () => {
-  if (active && document.pointerLockElement !== canvas) pause();
+  if (active && !mouse.released && document.pointerLockElement !== canvas) pause();
 });
 document.addEventListener("pointerlockerror", () => {
-  if (!loading) pause("Mouse capture was denied. Click Resume to retry.");
+  if (!loading && !mouse.released) pause("Mouse capture was denied. Click Resume to retry.");
 });
 addEventListener("blur", () => {
-  if (active) pause();
+  if (active && !mouse.released) pause();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden && active) pause();
+  clearInterval(backgroundTimer);
+  if (!document.hidden || !active) return;
+  if (mouse.released) {
+    // Browsers suspend animation frames in background tabs. Keep the local match ticking.
+    backgroundTimer = setInterval(() => advance(performance.now(), false), 250);
+  } else {
+    pause();
+  }
 });
 function input(e) {
-  if (active) queue.push({ t: performance.now(), ...e });
+  if (active && !mouse.released) queue.push({ t: performance.now(), ...e });
 }
 addEventListener("keydown", (e) => {
+  if (mouse.released && e.code !== "Escape") return;
+  if (active && e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!e.repeat) {
+      clearInput();
+      engine.release_controls();
+      mouse.release();
+    }
+    return;
+  }
   if (e.code === "KeyP" && hasMap && (active || $("peek").open || $("controls").open)) {
     e.preventDefault();
     if (!e.repeat) {
@@ -392,7 +413,7 @@ canvas.oncontextmenu = (e) => e.preventDefault();
 canvas.addEventListener(
   "wheel",
   (e) => {
-    if (!active) return;
+    if (!active || mouse.released) return;
     e.preventDefault();
     input({ wheel: Math.sign(e.deltaY) });
   },
@@ -461,21 +482,21 @@ function drawHUD() {
   $("reticle").classList.toggle("hit", state.ms < hitUntil);
   if (state.ms >= feedUntil) $("feed").textContent = "";
 }
-function frame(t) {
+function advance(t, render) {
   if (active) {
     try {
       const delta = t - last;
-      if (delta > 0) {
+      if (render && delta > 0) {
         frames.push(delta);
         if (frames.length > 24000) frames.splice(0, 12000);
       }
       last = t;
-      if (t - simWall > 120) simWall = t - 120;
+      simWall = Math.max(simWall, t - (render ? 120 : 1500));
       while (simWall + 8 <= t) {
         simWall += 8;
         step(simWall);
       }
-      engine.frame(Math.min(1, Math.max(0, (t - simWall) / 8)));
+      if (render) engine.frame(Math.min(1, Math.max(0, (t - simWall) / 8)));
       state = JSON.parse(engine.snapshot());
       audio.position(state, +$("volume").value);
       const batch = JSON.parse(engine.events());
@@ -502,6 +523,9 @@ function frame(t) {
       pause(String(e));
     }
   }
+}
+function frame(t) {
+  advance(t, true);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

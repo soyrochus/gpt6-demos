@@ -120,6 +120,7 @@ impl Assets {
         for name in [
             "together.html",
             "together.js",
+            "mouse-release.js",
             "arena.css",
             "audio.js",
             "pkg/temblor.js",

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import init, { Engine, Packages } from "./pkg/temblor.js";
+import { mouseRelease } from "./mouse-release.js";
 import { ArenaAudio } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
@@ -71,7 +72,7 @@ async function refresh() {
   document.title = "Temblor · " + title;
   if (duel())
     document.querySelector("footer span").textContent =
-      "WASD move · Mouse fire · 1–9 weapon · Tab scores · Esc menu";
+      "WASD move · Mouse fire · 1–9 weapon · Tab scores · R release mouse · Esc menu";
   occupancy(data.occupancy);
   join.disabled = false;
 }
@@ -115,13 +116,18 @@ function resize() {
 }
 new ResizeObserver(resize).observe(canvas);
 
-function release() {
+const mouse = mouseRelease(canvas, () => { captured = true; });
+function clearControls() {
   captured = false;
   held.clear();
   dx = dy = 0;
   jumped = firing = tapped = false;
   weapon = 0;
   if (id) engine.release_controls();
+}
+function release() {
+  mouse.reset();
+  clearControls();
   if (document.pointerLockElement === canvas) document.exitPointerLock();
   menu.hidden = false;
   audio.pause();
@@ -399,9 +405,9 @@ function frame(now) {
       advance(now);
       engine.frame(Math.min(1, Math.max(0, (now - lastStep) / STEP)));
       const state = JSON.parse(engine.walker_pose());
-      if (captured) audio.position(state, 0.5);
+      if (menu.hidden) audio.position(state, 0.5);
       for (const e of JSON.parse(engine.events()))
-        if (captured) audio.play(e, state, 0.5);
+        if (menu.hidden) audio.play(e, state, 0.5);
     } catch (e) {
       finish(String(e), true);
     }
@@ -436,7 +442,18 @@ document.addEventListener("mousemove", (e) => {
   }
 });
 addEventListener("keydown", (e) => {
+  if (mouse.released && e.code === "Escape") {
+    release();
+    return;
+  }
   if (!captured) return;
+  if (e.code === "KeyR" && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (!e.repeat) {
+      clearControls();
+      mouse.release();
+    }
+    return;
+  }
   if (duel() && /^Digit[1-9]$/.test(e.code)) {
     weapon = Number(e.code.slice(-1));
     return;

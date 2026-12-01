@@ -124,9 +124,6 @@ impl Desktop {
         })
     }
     fn capture(&self) -> Result<(), String> {
-        if !self.focused {
-            return Err("Focus the Temblor window and try again.".into());
-        }
         self.window
             .set_cursor_grab(CursorGrabMode::Locked)
             .or_else(|_| self.window.set_cursor_grab(CursorGrabMode::Confined))
@@ -134,18 +131,22 @@ impl Desktop {
         self.window.set_cursor_visible(false);
         Ok(())
     }
-    fn pause(&mut self) {
+    fn release_mouse(&mut self) {
         if let Some(s) = &mut self.session {
             s.game.release_controls();
         }
+        self.clock = Clock::new();
+        let _ = self.window.set_cursor_grab(CursorGrabMode::None);
+        self.window.set_cursor_visible(true);
+        self.ui.mouse_released = true;
+    }
+    fn pause(&mut self) {
+        self.release_mouse();
         self.screen = if self.world.is_some() {
             Screen::Together
         } else {
             Screen::Menu
         };
-        self.clock = Clock::new();
-        let _ = self.window.set_cursor_grab(CursorGrabMode::None);
-        self.window.set_cursor_visible(true);
         if let Some(audio) = &mut self.audio {
             audio.pause();
         }
@@ -193,6 +194,9 @@ impl Desktop {
         };
         // The unattended archive check renders in a window without a player.
         if mode != Start::CheckBundle {
+            if !self.focused {
+                return Err("Focus the Temblor window and try again.".into());
+            }
             self.capture()?;
         }
         if let Some((next, ambience)) = loaded {
@@ -213,6 +217,7 @@ impl Desktop {
         }
         self.clock = Clock::new();
         self.screen = Screen::Playing;
+        self.ui.mouse_released = false;
         if let Some(a) = &self.audio {
             a.resume();
         }
@@ -590,6 +595,29 @@ impl Desktop {
         }
         Ok(true)
     }
+    fn key(&mut self, key: KeyCode, down: bool) {
+        if self.screen == Screen::Playing && self.ui.mouse_released && key != KeyCode::Escape {
+            return;
+        }
+        if down && key == KeyCode::Escape {
+            if self.screen == Screen::Playing {
+                self.pause();
+                self.window.request_redraw();
+            } else {
+                self.action(Action::Back);
+            }
+        } else if down && key == KeyCode::KeyR && self.screen == Screen::Playing {
+            self.release_mouse();
+        } else if down && key == KeyCode::KeyP && self.world.is_none() {
+            match self.screen {
+                Screen::Playing | Screen::Controls | Screen::Menu => self.action(Action::Peek),
+                Screen::Peek => self.action(Action::Back),
+                _ => {}
+            }
+        } else if self.screen == Screen::Playing {
+            self.clock.push(Input::Key(key, down));
+        }
+    }
     fn event(&mut self, ev: &WindowEvent) {
         if self.screen != Screen::Playing {
             let response = self.gui.on_window_event(&self.window, ev);
@@ -601,7 +629,7 @@ impl Desktop {
             WindowEvent::Focused(f) => {
                 self.focused = *f;
                 if !f {
-                    if self.screen == Screen::Playing {
+                    if self.screen == Screen::Playing && !self.ui.mouse_released {
                         self.pause();
                     } else if self.screen == Screen::Peek && self.return_to == Screen::Playing {
                         self.return_to = Screen::Menu;
@@ -620,34 +648,31 @@ impl Desktop {
                 let PhysicalKey::Code(key) = event.physical_key else {
                     return;
                 };
-                let down = event.state == ElementState::Pressed;
-                if down && key == KeyCode::Escape {
-                    if self.screen == Screen::Playing {
-                        self.pause();
-                        self.window.request_redraw();
-                    } else {
-                        self.action(Action::Back);
-                    }
-                } else if down && key == KeyCode::KeyP && self.world.is_none() {
-                    match self.screen {
-                        Screen::Playing | Screen::Controls | Screen::Menu => {
-                            self.action(Action::Peek)
-                        }
-                        Screen::Peek => self.action(Action::Back),
-                        _ => {}
-                    }
-                } else if self.screen == Screen::Playing {
-                    self.clock.push(Input::Key(key, down));
-                }
+                self.key(key, event.state == ElementState::Pressed);
             }
             WindowEvent::MouseInput {
                 state,
                 button: MouseButton::Left,
                 ..
-            } if self.screen == Screen::Playing => self
-                .clock
-                .push(Input::Fire(*state == ElementState::Pressed)),
-            WindowEvent::MouseWheel { delta, .. } if self.screen == Screen::Playing => {
+            } if self.screen == Screen::Playing => {
+                if self.ui.mouse_released {
+                    if *state == ElementState::Pressed {
+                        // An activation click can arrive before Focused(true).
+                        if !self.focused {
+                            self.window.focus_window();
+                        }
+                        if self.capture().is_ok() {
+                            self.ui.mouse_released = false;
+                        }
+                    }
+                } else {
+                    self.clock
+                        .push(Input::Fire(*state == ElementState::Pressed));
+                }
+            }
+            WindowEvent::MouseWheel { delta, .. }
+                if self.screen == Screen::Playing && !self.ui.mouse_released =>
+            {
                 let y = match delta {
                     MouseScrollDelta::LineDelta(_, y) => *y,
                     MouseScrollDelta::PixelDelta(p) => p.y as f32,
@@ -700,12 +725,15 @@ impl ApplicationHandler for App {
         if self.desktop.is_some() {
             return;
         }
-        let window = ev.create_window(
-            Window::default_attributes()
-                .with_title("Temblor")
-                .with_inner_size(LogicalSize::new(1100, 700))
-                .with_min_inner_size(LogicalSize::new(540, 400)),
+        let attributes = Window::default_attributes()
+            .with_title("Temblor")
+            .with_inner_size(LogicalSize::new(1100, 700))
+            .with_min_inner_size(LogicalSize::new(540, 400));
+        #[cfg(target_os = "macos")]
+        let attributes = winit::platform::macos::WindowAttributesExtMacOS::with_accepts_first_mouse(
+            attributes, true,
         );
+        let window = ev.create_window(attributes);
         match window
             .map_err(|e| e.to_string())
             .and_then(|w| Desktop::new(Arc::new(w), self.wake.clone()))
@@ -762,7 +790,7 @@ impl ApplicationHandler for App {
     }
     fn device_event(&mut self, _: &ActiveEventLoop, _: DeviceId, event: DeviceEvent) {
         if let Some(d) = &mut self.desktop {
-            if d.screen == Screen::Playing {
+            if d.screen == Screen::Playing && !d.ui.mouse_released {
                 if let DeviceEvent::MouseMotion { delta } = event {
                     let scale = -0.0022 * d.ui.sensitivity;
                     d.clock

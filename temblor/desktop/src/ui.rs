@@ -46,6 +46,7 @@ pub struct Interface {
     pub walker_name: String,
     pub level: u8,
     pub mode: Mode,
+    pub mouse_released: bool,
     pub sensitivity: f32,
     pub volume: f32,
     pub error: String,
@@ -89,6 +90,7 @@ impl Interface {
             walker_name: String::new(),
             level: 3,
             mode: Mode::Duel,
+            mouse_released: false,
             sensitivity: 1.,
             volume: 0.65,
             error: String::new(),
@@ -143,6 +145,12 @@ impl Interface {
                 if screen == Screen::Playing {
                     if let Some(session) = session {
                         if session.game.mode != Mode::Wander { self.hud(ui, rect, session, name, scores); }
+                    }
+                    if self.mouse_released {
+                        egui::Area::new(Id::new("released-mouse")).anchor(Align2::CENTER_TOP, egui::vec2(0.,rect.height()*0.1))
+                            .interactable(false).show(ctx,|ui| {
+                                egui::Frame::popup(ui.style()).show(ui,|ui|ui.label("Mouse released · Click to continue"));
+                            });
                     }
                     return;
                 }
@@ -330,7 +338,7 @@ impl Interface {
                 None
             })
             .inner;
-        ui.label("WASD move   ·   Mouse look   ·   Space jump   ·   C crouch   ·   Esc menu");
+        ui.label("WASD move   ·   Mouse look   ·   Space jump   ·   C crouch   ·   R release mouse   ·   Esc menu");
         if let Some(hud) = hud {
             ui.label("Mouse fire   ·   1–9 select weapon   ·   Tab scores");
             standings(ui, hud);
@@ -352,6 +360,7 @@ impl Interface {
             ui.label("Space    Jump       C    Crouch       1–9 / Wheel    Weapon");
             ui.label("Tab    Scores       Esc    Pause       P    Peek");
         }
+        ui.label("R    Release mouse       Click the arena to continue");
         ui.horizontal(|ui| {
             if ui
                 .add_enabled(loaded, egui::Button::new("Peek  [P]"))

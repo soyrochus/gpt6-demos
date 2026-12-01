@@ -61,6 +61,9 @@ function playVideo(demo) {
 }
 
 function showPreviewMedia(demo) {
+  const mediaCaption = document.querySelector('#media-caption');
+  mediaCaption.textContent = demo.imageCaption || '';
+  mediaCaption.hidden = !demo.imageCaption;
   const youtubeLink = document.querySelector('#youtube-link');
   youtubeLink.hidden = !demo.video;
   if (demo.video) youtubeLink.href = `https://www.youtube.com/watch?v=${demo.video}`;

@@ -145,4 +145,4 @@ The Linux packaging script verified the executable permission, both embedded PK3
 | Wander Together | Chromium and the macOS native window shared an unarmed arena. Checks covered movement, shared lifts, teleports, departures and rejoining. | [Wander Together verification record](../specs/007-multiplayer-wander.md#verification-record) |
 | Duel Together | Chromium and the macOS native window displayed the same winner and standings in a four-place round. Two protocol clients occupied the other places. Rematch reset the scores. The walkthrough included 80 ms of added browser delay each way. | [Duel Together verification record](../specs/008-duel-together.md#verification) |
 
-The rendered multiplayer walkthroughs ran on one Mac. The Duel Together capacity checks exercised 1, 4 and 64 places with protocol clients. A walkthrough across two physical machines remains open.
+The automated walkthroughs ran on one Mac. Separately, a player confirmed Duel Together over a local network and supplied the [two-player screenshot in the hosting guide](../README.md#host-wander-together-or-duel-together). The 1-, 4- and 64-place capacity checks used protocol clients.
