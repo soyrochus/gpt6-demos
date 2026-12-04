@@ -1,0 +1,30 @@
+[package]
+name="constellation-desktop"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+[dependencies]
+constellation-core.workspace=true
+constellation-formats.workspace=true
+constellation-grafeo={workspace=true,optional=true}
+iced={version="=0.14.0",default-features=false,features=["canvas","image-without-codecs","tiny-skia","thread-pool"]}
+rfd={version="0.15", default-features=false,features=["xdg-portal","async-std"]}
+serde_json.workspace=true
+serde.workspace=true
+uuid.workspace=true
+anyhow.workspace=true
+clap={version="4",features=["derive"]}
+[target.'cfg(target_os = "linux")'.dependencies]
+iced={version="=0.14.0",default-features=false,features=["wayland","x11"]}
+[features]
+default=["database","software"]
+database=["dep:constellation-grafeo"]
+software=[]
+linux-wayland=["iced/wayland"]
+[[bin]]
+name="constellation"
+path="src/main.rs"
+
+[dev-dependencies]
+iced_runtime="=0.14.0"
+tempfile="3"

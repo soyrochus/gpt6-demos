@@ -1,0 +1,47 @@
+{
+  "format": "constellation.graphjson",
+  "version": 1,
+  "graph": {
+    "properties": {},
+    "nodes": [
+      {
+        "id": "n1",
+        "labels": [],
+        "properties": {}
+      },
+      {
+        "id": "n2",
+        "labels": [],
+        "properties": {}
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "n1",
+        "target": "n2",
+        "directed": true,
+        "relationship": null,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.0
+          }
+        }
+      },
+      {
+        "id": "edge1",
+        "source": "n2",
+        "target": "n2",
+        "directed": false,
+        "relationship": null,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.0
+          }
+        }
+      }
+    ]
+  }
+}

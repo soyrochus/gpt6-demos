@@ -1,6 +1,23 @@
-[package]
-name = "constellation"
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/constellation-desktop"]
+
+[workspace.package]
 version = "0.1.0"
 edition = "2024"
+license = "Apache-2.0"
 
-[dependencies]
+[workspace.dependencies]
+serde = {version="1", features=["derive"]}
+serde_json = {version="1", features=["float_roundtrip"]}
+anyhow = "1"
+uuid = {version="1", features=["v4"]}
+constellation-core = {path="crates/constellation-core"}
+constellation-formats = {path="crates/constellation-formats"}
+constellation-grafeo = {path="crates/constellation-grafeo"}
+
+[profile.dev]
+debug = 0
+[profile.release]
+opt-level = 2

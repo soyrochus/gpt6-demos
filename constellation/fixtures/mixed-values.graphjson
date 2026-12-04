@@ -1,0 +1,6 @@
+{
+ "format":"constellation.graphjson","version":1,"graph":{
+ "properties":{"zero":{"type":"f64","value":-0.0},"min":{"type":"i64","value":"-9223372036854775808"},"max":{"type":"i64","value":"9223372036854775807"}},
+ "nodes":[{"id":"α","labels":[],"properties":{"when":{"type":"timestamp","value":"2026-12-04T12:30:45.000001Z"},"date":{"type":"date","value":"2024-02-29"},"mix":{"type":"list","value":[{"type":"null","value":null},{"type":"map","value":{"v":{"type":"vector","value":[1.25,2.5]}}}]}}},{"id":"β","labels":["Service","Entity"],"properties":{}}],
+ "edges":[{"id":"α","source":"α","target":"α","relationship":null,"directed":false,"properties":{}},{"id":"a b","source":"α","target":"β","relationship":"USES","directed":true,"properties":{}},{"id":"a&b","source":"α","target":"β","relationship":null,"directed":false,"properties":{}}]
+}}

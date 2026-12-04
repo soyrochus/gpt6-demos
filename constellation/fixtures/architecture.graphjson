@@ -1,0 +1,790 @@
+{
+  "format": "constellation.graphjson",
+  "version": 1,
+  "graph": {
+    "properties": {},
+    "nodes": [
+      {
+        "id": "ordering",
+        "labels": [
+          "Domain"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ordering"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "payment",
+        "labels": [
+          "Domain"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Payment"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "fulfillment",
+        "labels": [
+          "Domain"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Fulfillment"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "customer-operations",
+        "labels": [
+          "Domain"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Customer Operations"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "order-api",
+        "labels": [
+          "Service"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Order API"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "5"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Commerce"
+          }
+        }
+      },
+      {
+        "id": "payment-gateway",
+        "labels": [
+          "Service"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Payment Gateway"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "5"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Commerce"
+          }
+        }
+      },
+      {
+        "id": "inventory-service",
+        "labels": [
+          "Service"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Inventory Service"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "5"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Commerce"
+          }
+        }
+      },
+      {
+        "id": "shipping-service",
+        "labels": [
+          "Service"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Shipping Service"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "5"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Commerce"
+          }
+        }
+      },
+      {
+        "id": "order",
+        "labels": [
+          "Entity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Order"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "lineitem",
+        "labels": [
+          "Entity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "LineItem"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "invoice",
+        "labels": [
+          "Entity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Invoice"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "shipment",
+        "labels": [
+          "Entity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Shipment"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "customer",
+        "labels": [
+          "Entity"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Customer"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "ordercreated",
+        "labels": [
+          "Event"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "OrderCreated"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "paymentauthorized",
+        "labels": [
+          "Event"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "PaymentAuthorized"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "ordershipped",
+        "labels": [
+          "Event"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "OrderShipped"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "commerce-team",
+        "labels": [
+          "Team"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Commerce Team"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "operations-team",
+        "labels": [
+          "Team"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Operations Team"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "carrier",
+        "labels": [
+          "ExternalSystem"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Carrier"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      },
+      {
+        "id": "bank",
+        "labels": [
+          "ExternalSystem"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Bank"
+          },
+          "active": {
+            "type": "bool",
+            "value": true
+          },
+          "criticality": {
+            "type": "i64",
+            "value": "2"
+          },
+          "owner": {
+            "type": "string",
+            "value": "Operations"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "commerce-team",
+        "target": "ordering",
+        "relationship": "OWNS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e2",
+        "source": "commerce-team",
+        "target": "payment",
+        "relationship": "OWNS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e3",
+        "source": "operations-team",
+        "target": "fulfillment",
+        "relationship": "OWNS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e4",
+        "source": "operations-team",
+        "target": "customer-operations",
+        "relationship": "OWNS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e5",
+        "source": "ordering",
+        "target": "order-api",
+        "relationship": "EXPOSES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e6",
+        "source": "payment",
+        "target": "payment-gateway",
+        "relationship": "EXPOSES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e7",
+        "source": "fulfillment",
+        "target": "inventory-service",
+        "relationship": "EXPOSES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e8",
+        "source": "fulfillment",
+        "target": "shipping-service",
+        "relationship": "EXPOSES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e9",
+        "source": "customer-operations",
+        "target": "customer",
+        "relationship": "CONTAINS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e10",
+        "source": "order-api",
+        "target": "order",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e11",
+        "source": "order-api",
+        "target": "customer",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e12",
+        "source": "order-api",
+        "target": "payment-gateway",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e13",
+        "source": "order-api",
+        "target": "inventory-service",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e14",
+        "source": "order",
+        "target": "lineitem",
+        "relationship": "CONTAINS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e15",
+        "source": "order-api",
+        "target": "ordercreated",
+        "relationship": "EMITS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e16",
+        "source": "payment-gateway",
+        "target": "bank",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e17",
+        "source": "payment-gateway",
+        "target": "invoice",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e18",
+        "source": "payment-gateway",
+        "target": "paymentauthorized",
+        "relationship": "EMITS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e19",
+        "source": "shipping-service",
+        "target": "paymentauthorized",
+        "relationship": "CONSUMES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e20",
+        "source": "shipping-service",
+        "target": "ordercreated",
+        "relationship": "CONSUMES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e21",
+        "source": "shipping-service",
+        "target": "carrier",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e22",
+        "source": "shipping-service",
+        "target": "shipment",
+        "relationship": "USES",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      },
+      {
+        "id": "e23",
+        "source": "shipping-service",
+        "target": "ordershipped",
+        "relationship": "EMITS",
+        "directed": true,
+        "properties": {
+          "weight": {
+            "type": "f64",
+            "value": 1.25
+          }
+        }
+      }
+    ]
+  }
+}

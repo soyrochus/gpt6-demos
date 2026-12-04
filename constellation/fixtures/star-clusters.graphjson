@@ -1,0 +1,423 @@
+{
+  "format": "constellation.graphjson",
+  "version": 1,
+  "graph": {
+    "properties": {},
+    "nodes": [
+      {
+        "id": "amber-0",
+        "labels": [
+          "Cluster"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 0"
+          }
+        }
+      },
+      {
+        "id": "amber-1",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 1"
+          }
+        }
+      },
+      {
+        "id": "amber-2",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 2"
+          }
+        }
+      },
+      {
+        "id": "amber-3",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 3"
+          }
+        }
+      },
+      {
+        "id": "amber-4",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 4"
+          }
+        }
+      },
+      {
+        "id": "amber-5",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 5"
+          }
+        }
+      },
+      {
+        "id": "amber-6",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Amber 6"
+          }
+        }
+      },
+      {
+        "id": "violet-0",
+        "labels": [
+          "Cluster"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 0"
+          }
+        }
+      },
+      {
+        "id": "violet-1",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 1"
+          }
+        }
+      },
+      {
+        "id": "violet-2",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 2"
+          }
+        }
+      },
+      {
+        "id": "violet-3",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 3"
+          }
+        }
+      },
+      {
+        "id": "violet-4",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 4"
+          }
+        }
+      },
+      {
+        "id": "violet-5",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 5"
+          }
+        }
+      },
+      {
+        "id": "violet-6",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Violet 6"
+          }
+        }
+      },
+      {
+        "id": "ice-0",
+        "labels": [
+          "Cluster"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 0"
+          }
+        }
+      },
+      {
+        "id": "ice-1",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 1"
+          }
+        }
+      },
+      {
+        "id": "ice-2",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 2"
+          }
+        }
+      },
+      {
+        "id": "ice-3",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 3"
+          }
+        }
+      },
+      {
+        "id": "ice-4",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 4"
+          }
+        }
+      },
+      {
+        "id": "ice-5",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 5"
+          }
+        }
+      },
+      {
+        "id": "ice-6",
+        "labels": [
+          "Star"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "value": "Ice 6"
+          }
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e0",
+        "source": "amber-0",
+        "target": "amber-1",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e1",
+        "source": "amber-0",
+        "target": "amber-2",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e2",
+        "source": "amber-0",
+        "target": "amber-3",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e3",
+        "source": "amber-0",
+        "target": "amber-4",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e4",
+        "source": "amber-0",
+        "target": "amber-5",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e5",
+        "source": "amber-0",
+        "target": "amber-6",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e6",
+        "source": "violet-0",
+        "target": "violet-1",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e7",
+        "source": "violet-0",
+        "target": "violet-2",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e8",
+        "source": "violet-0",
+        "target": "violet-3",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e9",
+        "source": "violet-0",
+        "target": "violet-4",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e10",
+        "source": "violet-0",
+        "target": "violet-5",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e11",
+        "source": "violet-0",
+        "target": "violet-6",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e12",
+        "source": "ice-0",
+        "target": "ice-1",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e13",
+        "source": "ice-0",
+        "target": "ice-2",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e14",
+        "source": "ice-0",
+        "target": "ice-3",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e15",
+        "source": "ice-0",
+        "target": "ice-4",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e16",
+        "source": "ice-0",
+        "target": "ice-5",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e17",
+        "source": "ice-0",
+        "target": "ice-6",
+        "directed": false,
+        "relationship": "NEIGHBOR",
+        "properties": {}
+      },
+      {
+        "id": "e18",
+        "source": "amber-0",
+        "target": "violet-0",
+        "directed": false,
+        "relationship": "BRIDGE",
+        "properties": {}
+      },
+      {
+        "id": "e19",
+        "source": "violet-0",
+        "target": "ice-0",
+        "directed": false,
+        "relationship": "BRIDGE",
+        "properties": {}
+      }
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/vnd.constellation.graph+json"><comment>Constellation graph</comment><glob pattern="*.graphjson"/></mime-type>
+  <mime-type type="application/vnd.constellation.workspace+json"><comment>Constellation workspace</comment><glob pattern="*.constellation.json"/></mime-type>
+  <mime-type type="application/graphml+xml"><comment>GraphML document</comment><glob pattern="*.graphml"/></mime-type>
+  <mime-type type="application/vnd.grafeo"><comment>Grafeo database</comment><glob pattern="*.grafeo"/></mime-type>
+</mime-info>

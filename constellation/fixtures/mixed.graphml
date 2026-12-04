@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<graphml xmlns="http://graphml.graphdrawing.org/xmlns">
+  <key id="w" for="edge" attr.name="weight" attr.type="double"><default>1.0</default></key>
+  <graph edgedefault="directed">
+    <edge id="e1" source="n1" target="n2"/>
+    <edge source="n2" target="n2" directed="false"/>
+    <node id="n1"/><node id="n2"/>
+  </graph>
+</graphml>

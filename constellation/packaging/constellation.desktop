@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Constellation
+Comment=Explore and edit local property graphs
+Exec=constellation open %f
+Icon=constellation
+Categories=Development;Science;DataVisualization;
+MimeType=application/vnd.constellation.graph+json;application/graphml+xml;application/vnd.constellation.workspace+json;application/vnd.grafeo;
+Terminal=false
