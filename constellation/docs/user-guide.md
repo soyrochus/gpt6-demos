@@ -34,3 +34,24 @@ Use Ctrl/Cmd+O to open, Ctrl/Cmd+S to save, Ctrl/Cmd+Shift+S for Save As and Esc
 **Append document…** merges a file as an undoable batch and rejects identity or graph-property collisions. **Export visible subset…** writes the displayed topology. **Analyze whole graph** explicitly requests a bounded complete snapshot. Query results, import ID mappings and failed conversion reports can be exported as JSON.
 
 **Settings → Save preferences** stores the theme, panel widths, page size and ten recent source paths in the platform configuration directory. Open [the spatial cluster workspace](../fixtures/star-clusters.constellation.json) for a synthetic, noncoplanar example with saved coordinates.
+
+## Ask the graph assistant
+
+Open **Assistant** below the canvas. Set `OPENAI_API_KEY` and `OPENAI_MODEL` in the process environment, in the Constellation project’s private `.env` when launching from that directory, or in `ai.json` beside your user preferences. The first nonblank value wins for each setting independently. The model defaults to `gpt-6-luna`. **Reload settings** picks up file changes and displays the effective model. [Example environment file](../.env.example) · [User configuration paths and example](../specs/004-spec-openai-agent.md#3-api-key-and-model-configuration)
+
+Start with the complete system-design demo. A graph file gives the assistant the contents of that file, including unsaved edits. A Grafeo database lets it search the database beyond the initial canvas sample. Explorer filters and assistant previews affect what you see. Each follow-up can still search the whole open source. [Complete GraphJSON](../demos/jsongraph/01-constellation.graphjson) · [Grafeo database](../demos/grafeo/01-constellation.grafeo)
+
+| To do this | Try asking |
+|---|---|
+| Query the contents | “How many nodes and relationships are in this model?” |
+| Filter the active view | “Show me only the user journeys and their steps.” |
+| Trace a dependency | “Show the shortest directed path from ‘Confirm the pending import’ to ‘Import one transaction’.” |
+| Inspect a selection | Select **Confirm the pending import**, then ask “Which command does the selected interaction issue?” |
+
+Click a citation to open the supporting node or relationship in the Inspector. **Show on graph** displays the answer’s result together in the current view. **Back to view** restores your previous graph, camera and selection. To keep the displayed nodes and relationships as a separate graph, choose **File → Export Visible Subset…** while the result is on screen.
+
+The assistant’s graph tools are read-only in both access modes. They can change the selection and the visible graph. To add, rename or delete a node or relationship, choose **Enable editing** and use the **Edit** menu.
+
+Graph tools run locally. Sending a question sends the question, relevant conversation history and requested graph evidence to OpenAI. **Stop** cancels the current turn. **New chat** clears this window’s conversation. [Step-by-step demo](../demos/README.md#explore-the-model-with-the-assistant)
+
+Answers display Markdown headings, lists, emphasis and code. Drag across text within a paragraph, heading or list item and press **Ctrl+C** (**⌘C** on macOS) to copy the selection. **Copy Markdown** copies the whole answer with its formatting and readable graph names.

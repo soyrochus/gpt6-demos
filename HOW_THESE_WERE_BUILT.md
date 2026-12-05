@@ -14,7 +14,7 @@ Each project tests a different part of software development.
 
 | Case study | Engineering focus | AI use while running the application |
 | --- | --- | --- |
-| Constellation | Keeping graph files and database projections editable in one native workbench | Editing, layout and database queries run locally |
+| Constellation | Keeping graph files and database projections editable in one native workbench | Optional OpenAI assistant queries local graph tools and displays matching entities |
 | Same Spot | Keeping a reference photo, live camera preview, and saved shot in the same frame | Capture and comparison run on the device. The two sample images were generated in advance. |
 | Wyang | Animating a still photograph and keeping it playing behind desktop icons on macOS and GNOME | Optional OpenAI image edits create still variations. Animation runs locally. |
 | Temblor | Reproducing Quake III movement and running a full bot match on an existing OpenArena map | The bot runs locally in Rust/Wasm |
@@ -30,6 +30,8 @@ The repository presents these applications as demonstrations of GPT6-assisted so
 ## Constellation
 
 A graph file gives the workbench the whole graph. A large Grafeo database opens with a sample of up to 200 nodes. A newly created node used to disappear from view after a successful commit because refreshing loaded the original sample. The Rust adapter now refreshes the displayed entities by their native IDs and includes the newly committed ID. The same workbench can trace its own import workflow, from a button in the UI to the test that checks the database after reopening. [Database implementation notes](./constellation/docs/implementation-notes.md) · [System-design walkthrough](./constellation/demos/README.md)
+
+Ask **“Show me the user journeys”** and the assistant can search the whole open source, follow each journey to its steps and frame the matching entities in the active window. Rust tools resolve the references against a local graph snapshot. Selecting a citation opens the entity in the Inspector, so the reader can check the model’s answer against the graph. [Graph assistant design](./constellation/specs/004-spec-openai-agent.md)
 
 ## Same Spot
 

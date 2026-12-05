@@ -244,8 +244,9 @@ fn document_and_workspace_access_agree_across_views() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("walkthrough.graphjson");
     std::fs::copy(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../demos/jsongraph/01-constellation/00-start-here.graphjson"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../demos/jsongraph/deprecated-constellation-graphjson/00-start-here.graphjson",
+        ),
         &path,
     )
     .unwrap();

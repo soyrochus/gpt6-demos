@@ -7,12 +7,20 @@ license.workspace=true
 constellation-core.workspace=true
 constellation-formats.workspace=true
 constellation-grafeo={workspace=true,optional=true}
-iced={version="=0.14.0",default-features=false,features=["canvas","image-without-codecs","tiny-skia","thread-pool"]}
+iced={version="=0.14.0",default-features=false,features=["canvas","markdown","image-without-codecs","tiny-skia","thread-pool"]}
+pulldown-cmark="0.12"
+iced_selection={version="0.5",features=["markdown"]}
 rfd={version="0.15", default-features=false,features=["xdg-portal","async-std"]}
 serde_json.workspace=true
 serde.workspace=true
 uuid.workspace=true
 anyhow.workspace=true
+open-agent-sdk="=0.11.12"
+reqwest={version="0.12",features=["json","stream"]}
+eventsource-stream="0.2"
+dotenvy="0.15"
+tokio={version="1",features=["macros","rt-multi-thread","time"]}
+tokio-util="0.7"
 clap={version="4",features=["derive"]}
 [target.'cfg(target_os = "linux")'.dependencies]
 iced={version="=0.14.0",default-features=false,features=["wayland","x11"]}

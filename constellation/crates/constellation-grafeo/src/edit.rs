@@ -29,6 +29,15 @@ impl Database {
         let id = node(key)?;
         self.transaction(|s| projection(s, [id].into(), incident(s, id, 20000)?, true, false))
     }
+    pub fn cited_entity(&self, is_edge: bool, key: &str) -> Result<Graph> {
+        self.transaction(|s| {
+            if is_edge {
+                projection(s, Default::default(), [edge(key)?].into(), true, false)
+            } else {
+                projection(s, [node(key)?].into(), Default::default(), false, false)
+            }
+        })
+    }
     pub fn incident_ids(&self, key: &str) -> Result<Vec<u64>> {
         let edges = incident(&self.db.session(), node(key)?, 20001)?;
         ensure!(

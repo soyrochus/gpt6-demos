@@ -262,9 +262,7 @@ impl App {
                 .spacing(6)
                 .width(Fill)
                 .height(Fill);
-            if self.database() {
-                main = main.push(self.console_pane());
-            }
+            main = main.push(self.console_pane());
             if !self.result.is_empty() && (!self.database() || self.console) {
                 let mut result = column![
                     scrollable(text(&self.result).size(12).font(Font::MONOSPACE)).height(72)
@@ -457,18 +455,25 @@ impl App {
     }
     fn canvas_pane(&self) -> Element<'_, Msg> {
         let current = &self.views[self.active];
+        let mut header = row![heading(current.name.clone(), 16)].spacing(6);
+        if self.preview.is_some() {
+            header = header.push(action(
+                "Back to view",
+                Msg::Assistant(assistant::Action::Back),
+            ));
+        }
         let mut center = column![
-            row![
-                heading(current.name.clone(), 16),
-                Space::new().width(Fill),
-                text(format!(
-                    "{} nodes · {} edges",
-                    self.visible.nodes.len(),
-                    self.visible.edges.len()
-                ))
-                .size(12)
-            ]
-            .align_y(iced::Center)
+            header
+                .push(Space::new().width(Fill))
+                .push(
+                    text(format!(
+                        "{} nodes · {} edges",
+                        self.visible.nodes.len(),
+                        self.visible.edges.len()
+                    ))
+                    .size(12)
+                )
+                .align_y(iced::Center)
         ]
         .spacing(7)
         .height(Fill);
@@ -549,8 +554,8 @@ impl App {
                     metrics: &self.overlay,
                     component_style: self.component_style,
                     light: self.light,
-                    labels: !current.hide_labels,
-                    edges: !current.hide_edges,
+                    labels: self.preview.is_some() || !current.hide_labels,
+                    edges: self.preview.is_some() || !current.hide_edges,
                 })
                 .width(Fill)
                 .height(Fill),
@@ -735,26 +740,42 @@ impl App {
         col.into()
     }
     fn console_pane(&self) -> Element<'_, Msg> {
-        let mut head = row![
-            action(
-                if self.console {
-                    "▾  Query console"
-                } else {
-                    "▸  Query console"
-                },
-                Msg::ToggleConsole
+        let mut head = row![].align_y(iced::Center).spacing(4);
+        if self.database() {
+            head = head.push(
+                action(
+                    if self.console {
+                        "▾  Query console"
+                    } else {
+                        "▸  Query console"
+                    },
+                    Msg::ToggleConsole,
+                )
+                .style(button::text),
+            );
+        }
+        head = head
+            .push(
+                action(
+                    if self.assistant.open {
+                        "▾  Assistant"
+                    } else {
+                        "▸  Assistant"
+                    },
+                    Msg::Assistant(assistant::Action::Toggle),
+                )
+                .style(button::text),
             )
-            .style(button::text),
-            Space::new().width(Fill)
-        ]
-        .align_y(iced::Center)
-        .spacing(4);
+            .push(Space::new().width(Fill));
         if self.console {
             head = head
                 .push(action("Run GQL", Msg::Run(false)).style(style::run))
                 .push(action("Run Cypher", Msg::Run(true)).style(style::run));
         }
         let mut col = column![head].spacing(5);
+        if self.assistant.open {
+            col = col.push(self.assistant_pane());
+        }
         if self.console {
             let mut actions = row![
                 action("Clear", Msg::QueryText(String::new())),

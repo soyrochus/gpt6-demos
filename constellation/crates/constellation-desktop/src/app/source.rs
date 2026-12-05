@@ -173,6 +173,7 @@ impl App {
             .then(|| (self.fingerprint, self.doc.graph().clone()));
         #[cfg(feature = "database")]
         if reopen && let Some(db) = self.db.take() {
+            self.assistant.stop("Reopening the database");
             if let Err(e) = db.close() {
                 self.db = Some(db);
                 self.status = format!("Closing database failed: {e:#}");

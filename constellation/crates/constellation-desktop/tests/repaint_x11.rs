@@ -52,10 +52,9 @@ fn wait<T>(mut f: impl FnMut() -> Result<Option<T>>) -> Result<T> {
 
 impl Desktop {
     fn open() -> Result<(Self, Window)> {
-        Self::open_source(
-            &Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("../../demos/jsongraph/01-constellation/00-start-here.graphjson"),
-        )
+        Self::open_source(&Path::new(env!("CARGO_MANIFEST_DIR")).join(
+            "../../demos/jsongraph/deprecated-constellation-graphjson/00-start-here.graphjson",
+        ))
     }
 
     fn open_source(fixture: &Path) -> Result<(Self, Window)> {
@@ -669,7 +668,10 @@ fn panel_scroll_latency() -> Result<()> {
 #[ignore = "requires Xvfb with XTEST"]
 fn enable_editing_from_the_graph_header() -> Result<()> {
     let demos = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demos");
-    let mut fixtures = vec![("jsongraph/01-constellation/00-start-here.graphjson", 120)];
+    let mut fixtures = vec![(
+        "jsongraph/deprecated-constellation-graphjson/00-start-here.graphjson",
+        120,
+    )];
     if cfg!(feature = "database") {
         fixtures.push(("grafeo/01-constellation.grafeo", 57));
     }

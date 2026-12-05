@@ -10,7 +10,7 @@ struct Settings {
     page_size: u16,
     recent: Vec<PathBuf>,
 }
-fn location() -> Option<PathBuf> {
+pub(super) fn location() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
     let base = std::env::var_os("APPDATA").map(PathBuf::from);
     #[cfg(target_os = "macos")]

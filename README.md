@@ -343,6 +343,8 @@ Choose **Explore commerce architecture** to open a 3D view of an order flowing t
 
 The first project walkthrough uses Constellation to explore its own design. Start with the 18-node import graph and follow the confirmation button to the transaction it triggers. The complete model contains 599 nodes and 834 relationships.
 
+In the current source build, ask the optional OpenAI assistant **“Show me the user journeys and their steps.”** It can filter the active view, trace paths and link answers to the underlying nodes and relationships. **Back to view** restores your previous graph. [Set up the graph assistant](./constellation/README.md#explore-a-graph-with-ai)
+
 <a href="./constellation/README.md"><img src="./images/constellation.png" alt="Constellation’s 3D order flow with Order API selected, connected services on the canvas, and typed properties in the Inspector" width="480"></a>
 
 [Source and setup](./constellation/README.md) · [Explore the system-design demo](./constellation/demos/README.md) · [How Constellation was built](./HOW_THESE_WERE_BUILT.md#constellation)

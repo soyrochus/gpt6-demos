@@ -295,12 +295,25 @@ impl Database {
         self.scan(true)
     }
     fn scan(&self, whole: bool) -> Result<Graph> {
-        let (nc, ec) = if whole { (20000, 80000) } else { (200, 4000) };
+        let limits = if whole { (20000, 80000) } else { (200, 4000) };
+        self.scan_with(whole, limits, &|| false)
+    }
+    /// Read the analysis snapshot in one transaction, independently of the visible sample.
+    pub fn analysis_snapshot(&self, cancelled: impl Fn() -> bool) -> Result<Graph> {
+        self.scan_with(true, (100_000, 400_000), &cancelled)
+    }
+    fn scan_with(
+        &self,
+        whole: bool,
+        (nc, ec): (usize, usize),
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Graph> {
         self.transaction(|s| {
             let nodes = s.execute_cypher(&format!(
                 "MATCH (n) RETURN id(n) ORDER BY id(n) LIMIT {}",
                 nc + 1
             ))?;
+            ensure!(!cancelled(), "Cancelled");
             let edges = s.execute_cypher(&format!(
                 "MATCH ()-[r]->() RETURN id(r) ORDER BY id(r) LIMIT {}",
                 ec + 1
@@ -321,7 +334,7 @@ impl Database {
                 .take(ec)
                 .map(|row| Ok(EdgeId(integer(row.first())?)))
                 .collect::<Result<_>>()?;
-            projection(s, nodes, edges, false, whole)
+            collect_projection(s, nodes, edges, false, whole, cancelled)
         })
     }
     pub fn unsupported(&self, edge: bool, id: &str) -> Result<String> {
@@ -355,10 +368,20 @@ impl Database {
 }
 fn projection(
     s: &Session,
+    nodes: std::collections::BTreeSet<NodeId>,
+    edges: std::collections::BTreeSet<EdgeId>,
+    with_endpoints: bool,
+    whole: bool,
+) -> Result<Graph> {
+    collect_projection(s, nodes, edges, with_endpoints, whole, &|| false)
+}
+fn collect_projection(
+    s: &Session,
     mut nodes: std::collections::BTreeSet<NodeId>,
     edges: std::collections::BTreeSet<EdgeId>,
     with_endpoints: bool,
     whole: bool,
+    cancelled: &dyn Fn() -> bool,
 ) -> Result<Graph> {
     let mut budget = 0usize;
     let mut convert = |p: &grafeo_common::types::PropertyMap| -> Result<Props> {
@@ -386,6 +409,7 @@ fn projection(
     };
     let mut g = Graph::default();
     for id in edges {
+        ensure!(!cancelled(), "Cancelled");
         let Some(e) = s.get_edge(id)? else { continue };
         if with_endpoints {
             if nodes.len() + 2 > 5000 {
@@ -406,6 +430,7 @@ fn projection(
         }
     }
     for id in nodes {
+        ensure!(!cancelled(), "Cancelled");
         if let Some(n) = s.get_node(id)? {
             g.nodes.push(Node {
                 id: format!("g:n:{}", id.0),

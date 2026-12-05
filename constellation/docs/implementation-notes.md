@@ -7,7 +7,7 @@
 | constellation-core | Canonical typed data, validation, transactional document edits and history, graph algorithms, deterministic three-dimensional force computation |
 | constellation-formats | Strict GraphJSON and plain JSON codecs, GraphML input and both export modes, validation budgets and atomic file operations |
 | constellation-grafeo | Embedded engine configuration, native edit transactions, source and result projections, conversion preflight, WAL durability |
-| constellation-desktop | Iced application, source sessions, perspectives, query console, CPU drawing and picking, saved views and headless CLI |
+| constellation-desktop | Iced application, source sessions, perspectives, query console, graph assistant, CPU drawing and picking, saved views and headless CLI |
 
 The Iced daemon routes events by native window ID. Each window owns its document controller, camera, history and workers. Open and save panels use a parent window handle and return an OS path to that controller. The same command definitions drive the Linux menu bar and the macOS AppKit menu.
 
@@ -18,6 +18,12 @@ The renderer projects 3D coordinates in software, clips segments to the camera d
 The software compositor groups changes to the document into one repaint rectangle and rounds it outward to whole physical pixels. Each Linux dropdown sits above a stable document widget tree. While a popup covers stationary artwork, the compositor can keep one temporary window bitmap and restore only the pixels under changing menu rows. It checks the document drawing commands before each restore so a worker update can invalidate the snapshot. Rounded controls use consistent clip-mask blending. The static workbench emblem reuses its canvas geometry at a given size, keeping the header outside the damage caused by a camera move. See the [renderer patch](../vendor/iced_tiny_skia/README.md) and [repaint measurements](acceptance.md#interactive-repaint-performance).
 
 Each document keeps its graph geometry and dense image across widget-local redraws. Camera, selection, layout, theme and projection changes invalidate the scene. Resizing rebuilds it at the new canvas size. The marquee remains a separate overlay. The renderer clips glyph bitmaps at their actual ink bounds and reuses rectangular masks between shapes with the same clip. When a blinking caret inserts a rectangle into the draw list, comparison skips the identical trailing rectangles. [Sidebar measurements](acceptance.md#explorer-and-inspector-responsiveness)
+
+## Graph assistant
+
+Each chat turn reads a snapshot of the open document or Grafeo database. The native Rust agent calls the OpenAI Responses API and handles graph queries locally. Its tools can count labels and relationship types, search by name or exact label, inspect a selection or its properties, follow neighbors and find a shortest directed path. [Graph tools](../crates/constellation-desktop/src/app/assistant/graph.rs) · [Agent runtime](../crates/constellation-desktop/src/app/assistant/runtime.rs)
+
+For visual requests, `show_in_view` resolves 1–96 node or relationship references against that snapshot. An explicit relationship brings in both endpoints. The preview includes the relationships between the displayed nodes, up to 512 edges. A larger result asks for a narrower selection. The window applies the preview when the turn succeeds and keeps the previous view for **Back to view**. [Assistant specification](../specs/004-spec-openai-agent.md)
 
 ## Grafeo 0.6.3
 

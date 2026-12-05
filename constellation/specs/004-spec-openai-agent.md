@@ -1,6 +1,6 @@
 # 004 · Native OpenAI graph assistant
 
-**Status** Proposed · 5 December 2026
+**Status** Implemented · 5 December 2026 · [User guide](../docs/user-guide.md#ask-the-graph-assistant)
 **Applies to** The Constellation desktop workbench, its GraphJSON document model and its embedded Grafeo backend.
 
 ## 1. User workflow
@@ -9,9 +9,11 @@ A user opens the Constellation demo and asks **“What happens when I confirm an
 
 Add an **Assistant** tab beside the query console. Show the document name and effective model near the message input. Each window owns its conversation and current selection. Stream the answer as it arrives, show the active graph operation, and offer **Stop** while a turn is running. Keep the graph, Explorer and Inspector interactive throughout. Follow-ups retain the conversation until the user starts a new chat or replaces the document.
 
+Render streamed answers as Markdown. Support mouse selection and keyboard copy within text blocks, and provide **Copy Markdown** for the whole answer. Keep verified graph citations clickable. For a display request, frame the requested entities together in the active view when the turn succeeds. Provide **Show on graph** for cited answers and **Back to view** to restore the previous graph, camera and selection.
+
 ## 2. Runtime and model requests
 
-Use the community Rust crate `open-agent-sdk` directly in the desktop process. Its OpenAI integration supports Chat Completions, streamed replies and local function tools through a Rust client. Configure the hosted OpenAI endpoint, resolved API key and resolved model explicitly. This design ships one native application and requires no Python or Node runtime, sidecar or local HTTP service. [Rust SDK and tool examples](https://github.com/slb350/open-agent-sdk-rust)
+Use the community Rust crate `open-agent-sdk` to define and execute local graph tools. Send model requests directly to the hosted OpenAI Responses API from Rust using the resolved API key and model. Stream answer text to the window. For each tool round, replay the response’s output items in order, including encrypted reasoning, then append each local result using its function call ID. Use `store: false` and keep reasoning items out of the visible transcript. [OpenAI reasoning and function calls](https://developers.openai.com/api/docs/guides/reasoning) This design ships one native application and requires no Python or Node runtime, sidecar or local HTTP service. [Rust SDK and tool examples](https://github.com/slb350/open-agent-sdk-rust)
 
 Run network I/O and graph operations off the Iced UI thread. Bind every turn and tool result to its window, document revision and run ID. On **Stop**, immediately end the busy state, signal cancellation and discard late events. Long traversals must check for cancellation between batches. Closing a window or replacing its document cancels the run. An edit that invalidates a running analysis ends that turn and lets the user retry against the updated graph. Batch streamed text updates so each token does not repaint the graph.
 
@@ -47,10 +49,11 @@ Expose typed, read-only Rust operations bound to the originating document. The h
 | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
 | `graph_summary`  | Return the source scope, node and relationship counts, and label and relationship-type counts.                                         |
 | `get_selection`  | Return the selected entity references, or an explicit empty selection.                                                                 |
-| `search_nodes`   | Find nodes by name, label or identifier. Return references, display names and pagination information.                                  |
+| `search_nodes`   | Find nodes by name, label or identifier. An optional exact label filter distinguishes journeys from journey steps. Return references, display names and pagination information. |
 | `inspect_entity` | Retrieve labels or relationship type, typed properties, and endpoints for a relationship. Include provenance fields when present.      |
 | `neighbors`      | Return incident relationships and adjacent nodes, with direction, optional type filtering and pagination. Preserve parallel edges.     |
 | `find_path`      | Return an ordered, directed path with node and edge references. Distinguish an exhausted search from one stopped at a traversal limit. |
+| `show_in_view`   | Resolve 1–96 entity references against the turn snapshot and stage a temporary view. Include relationship endpoints and the edges between displayed nodes. If more than 512 edges connect them, ask for a smaller group. |
 
 Use the loaded document for GraphJSON, including unsaved edits. Use the existing database handle for Grafeo. Opening a database currently places a sample on the canvas, so using that sample for whole-model questions would silently omit evidence. A single GraphJSON view covers only that file. Identify the source in results and use backend-scoped entity references for navigation. Include the demo's semantic `modelId` when available so equivalent exports can be compared. [Document loading](../crates/constellation-desktop/src/app/source.rs) · [Grafeo adapter](../crates/constellation-grafeo/src/lib.rs)
 
@@ -63,3 +66,8 @@ Enforce page, traversal, tool-round and result-size limits in Rust. Signal trunc
 3. Run the import question against both complete demo sources. Each must report 599 nodes and 834 relationships and support the evidence chain `click-import → cmd-import → uc-import → fn-import` with selectable citations. Compare semantic IDs across sources. Repeat with a node outside the initial Grafeo sample. [Complete GraphJSON export](../demos/jsongraph/01-constellation.graphjson) · [Grafeo database](../demos/grafeo/01-constellation.grafeo)
 4. Exercise a scoped GraphJSON view, empty selection, parallel relationships, an unreachable target and a capped traversal. Verify that every answer reports the scope or limit that affects its conclusion.
 5. Delay a tool result and a stream event. Stop the turn, start another and switch windows. Verify that old events cannot change the new conversation or another window, and that graph navigation and menus remain responsive. Repeat with a document edit, replacement and close.
+6. Ask to see a user journey in the complete GraphJSON and Grafeo demos. Verify the journey, steps and connecting edges appear in the active view, and that **Back to view** restores its prior contents. Check Markdown rendering, text selection, keyboard copy and whole-answer copy.
+
+## 6. Implementation limits
+
+The assistant reads a consistent local snapshot per turn. Grafeo analysis accepts up to 100,000 nodes and 400,000 relationships within the graph property budget. A snapshot that exceeds a limit returns an error. Each tool page contains up to 16 records, and a path search can visit up to 50,000 incident edges. A turn can request up to eight tool rounds and 32 tool calls. Large properties can be read in successive chunks. [Graph tool implementation](../crates/constellation-desktop/src/app/assistant/graph.rs) · [Agent runtime](../crates/constellation-desktop/src/app/assistant/runtime.rs)

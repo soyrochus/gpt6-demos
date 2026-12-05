@@ -28,6 +28,7 @@ const PROPERTY_TYPES: &[&str] = &[
     "list",
     "map",
 ];
+mod assistant;
 pub mod desktop;
 mod dialogs;
 mod menus;
@@ -56,6 +57,7 @@ pub enum Op {
 type JobResult = (String, Graph, Option<Graph>, Option<Arc<serde_json::Value>>);
 #[derive(Clone, Debug)]
 pub enum Msg {
+    Assistant(assistant::Action),
     File(Op),
     Choose(Op),
     Selected(Op, PathBuf),
@@ -176,7 +178,13 @@ impl Msg {
     }
     fn is_worker_event(&self) -> bool {
         self.completes_operation()
-            || matches!(self, Msg::Layout(..) | Msg::Frame(_) | Msg::MetricDone(..))
+            || matches!(
+                self,
+                Msg::Assistant(assistant::Action::Event(..))
+                    | Msg::Layout(..)
+                    | Msg::Frame(_)
+                    | Msg::MetricDone(..)
+            )
     }
 }
 #[derive(Clone)]
@@ -211,6 +219,8 @@ pub struct Metrics {
     table: Option<Arc<serde_json::Value>>,
 }
 pub struct App {
+    assistant: assistant::Assistant,
+    preview: Option<assistant::Preview>,
     doc: Document,
     visible: Graph,
     scene_cache: scene::SceneCache,
@@ -284,6 +294,8 @@ pub struct App {
 impl App {
     pub fn boot(new: bool) -> Self {
         Self {
+            assistant: Default::default(),
+            preview: None,
             doc: Document::default(),
             visible: Graph::default(),
             scene_cache: Default::default(),
@@ -424,6 +436,8 @@ impl App {
         self.generation += 1
     }
     fn rebuild(&mut self) {
+        self.assistant.jump = None;
+        self.leave_assistant_preview();
         self.stop();
         self.analysis_gen += 1;
         self.overlay = Default::default();
@@ -512,6 +526,7 @@ impl App {
         f: Format,
         h: Option<Fingerprint>,
     ) -> Result<()> {
+        self.assistant.stop("Document closed");
         #[cfg(feature = "database")]
         if let Some(db) = &self.db {
             db.close()?
@@ -660,6 +675,9 @@ impl App {
         Ok(())
     }
     fn camera(&self) -> &View {
+        if let Some(preview) = &self.preview {
+            return &preview.camera;
+        }
         let v = &self.views[self.active];
         if v.mode == Mode::Spatial {
             &v.spatial
@@ -668,6 +686,9 @@ impl App {
         }
     }
     fn camera_mut(&mut self) -> &mut View {
+        if let Some(preview) = &mut self.preview {
+            return &mut preview.camera;
+        }
         self.ws_dirty = true;
         let v = &mut self.views[self.active];
         if v.mode == Mode::Spatial {
@@ -684,7 +705,8 @@ impl App {
         // Invalidate conservatively for document commands, including worker completions.
         if !matches!(
             &msg,
-            Msg::Inspector
+            Msg::Assistant(_)
+                | Msg::Inspector
                 | Msg::Panels
                 | Msg::PanelWidth(..)
                 | Msg::SearchFocus
@@ -703,7 +725,14 @@ impl App {
         ) {
             self.scene_cache.clear();
         }
-        match self.handle(msg) {
+        let revision = self.doc.revision;
+        let stale = self.stale;
+        let result = self.handle(msg);
+        if self.doc.revision != revision || (self.stale && !stale) {
+            self.assistant
+                .stop("The graph changed. Send the question again to analyze its current state.");
+        }
+        match result {
             Ok(task) => task,
             Err(e) => {
                 self.closing_after_save = None;
@@ -939,7 +968,12 @@ impl App {
             && !msg.completes_operation()
             && !matches!(
                 msg,
-                Msg::Stop | Msg::DiscardResult | Msg::Zoom(..) | Msg::Drag { .. } | Msg::Pick(..)
+                Msg::Assistant(assistant::Action::Event(..) | assistant::Action::Stop)
+                    | Msg::Stop
+                    | Msg::DiscardResult
+                    | Msg::Zoom(..)
+                    | Msg::Drag { .. }
+                    | Msg::Pick(..)
             )
         {
             self.status = "Wait for the active operation".into();
@@ -1923,7 +1957,11 @@ impl App {
                 self.result = output;
                 self.status = "Scope: entities returned by query and edge endpoints".into()
             }
-            Msg::ToggleConsole => self.console = !self.console,
+            Msg::Assistant(action) => return self.handle_assistant(action),
+            Msg::ToggleConsole => {
+                self.console = !self.console;
+                self.assistant.open = false;
+            }
             Msg::Query(q) => self.query.perform(q),
             Msg::QueryText(s) => self.query = iced::widget::text_editor::Content::with_text(&s),
             Msg::CopyResults => task = iced::clipboard::write(self.result.clone()),
@@ -1972,6 +2010,7 @@ impl App {
     }
     fn close(&mut self, id: window::Id) -> Result<Task<Msg>> {
         self.stop();
+        self.assistant.stop("Document closed");
         #[cfg(feature = "database")]
         if let Some(db) = &self.db {
             db.close()?

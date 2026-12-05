@@ -307,7 +307,7 @@ fn transaction(graph: &Graph, edits: Vec<Edit>) -> Result<(Graph, Vec<u8>)> {
 }
 #[derive(Default)]
 pub struct Document {
-    graph: Graph,
+    graph: std::sync::Arc<Graph>,
     incident: BTreeMap<String, Vec<usize>>,
     pub revision: u64,
     token: u64,
@@ -337,12 +337,15 @@ impl Document {
         graph.validate()?;
         Ok(Self {
             incident: Self::index(&graph),
-            graph,
+            graph: graph.into(),
             ..Self::default()
         })
     }
     pub fn graph(&self) -> &Graph {
         &self.graph
+    }
+    pub fn snapshot(&self) -> std::sync::Arc<Graph> {
+        self.graph.clone()
     }
     pub fn dirty(&self) -> bool {
         self.token != self.saved
@@ -360,7 +363,7 @@ impl Document {
             self.undo.pop_front();
         }
         self.incident = Self::index(&next);
-        self.graph = next;
+        self.graph = next.into();
         self.revision += 1;
         self.token = self.revision;
         Ok(())
@@ -390,7 +393,7 @@ impl Document {
             }
         }
         self.incident = Self::index(&next);
-        self.graph = next;
+        self.graph = next.into();
         self.token = token;
         self.revision += 1;
         Ok(())
