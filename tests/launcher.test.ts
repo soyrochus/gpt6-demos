@@ -17,7 +17,7 @@ for (const base of [3000, 30000, 65520]) {
     const data = JSON.parse(preview.match(/<script id="demo-data" type="application\/json">([\s\S]*?)<\/script>/)![1]);
     expect(data.filter((demo: { portOffset?: number }) => demo.portOffset !== undefined).map((demo: { url: string }) => demo.url)).toEqual(expected);
     expect(data.find((demo: { name: string }) => demo.name === "Tracework").video).toBe("BVBlbm_zQL0");
-    for (const [name, branch, directory] of [["NotAVirus", "main", "not-a-virus"], ["Wyang", "wayang", "wayang"], ["Same Spot", "main", "same-spot"]]) {
+    for (const [name, branch, directory] of [["NotAVirus", "main", "not-a-virus"], ["Wyang", "wayang", "wayang"], ["Same Spot", "main", "same-spot"], ["Constellation", "constellation", "constellation"]]) {
       const native = data.find((demo: { name: string }) => demo.name === name);
       expect(native.url).toBe(`https://github.com/soyrochus/gpt6-demos/blob/${branch}/${directory}/README.md`);
       expect(native.launchLabel).toBe("Source and setup");
@@ -28,6 +28,8 @@ for (const base of [3000, 30000, 65520]) {
     expect(wyang.image).toBe("../images/wayang.jpg");
     const sameSpot = data.find((demo: { name: string }) => demo.name === "Same Spot");
     expect(sameSpot.image).toBe("../images/same-spot-compare.png");
+    const constellation = data.find((demo: { name: string }) => demo.name === "Constellation");
+    expect(constellation.image).toBe("../images/constellation.png");
     expect(preview).toContain(`<span>${data.length} demos</span>`);
     const indices = [...preview.matchAll(/data-demo="(\d+)"/g)].map(match => Number(match[1]));
     expect(indices).toEqual(data.map((_: unknown, index: number) => index));
@@ -42,7 +44,7 @@ test("portal routing retains redirect, HEAD, and source-file protection", async 
   expect(redirect.headers.get("Location")).toBe("/portal/");
   expect(await (await get("/portal/", "HEAD")).text()).toBe("");
   expect((await get("/run-all.sh")).status).toBe(404);
-  for (const name of ["not-a-virus", "tracework", "dmt-experience", "fuel-left", "dipper", "temblor", "temblor-atrium", "same-spot-compare"]) expect((await get(`/images/${name}.png`)).status).toBe(200);
+  for (const name of ["not-a-virus", "tracework", "dmt-experience", "fuel-left", "dipper", "temblor", "temblor-atrium", "same-spot-compare", "constellation"]) expect((await get(`/images/${name}.png`)).status).toBe(200);
   expect((await get("/images/same-spot-pair.jpg")).headers.get("Content-Type")).toBe("image/jpeg");
   expect((await get("/images/wayang.jpg")).headers.get("Content-Type")).toBe("image/jpeg");
   expect((await get("/images/wayang-harbor.mp4")).headers.get("Content-Type")).toBe("video/mp4");

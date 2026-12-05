@@ -47,6 +47,7 @@ Validation and conversion run headlessly. Conversion creates a new file by defau
 
 ## Documentation
 
+- [Demo 01 · Explore Constellation’s own system design](demos/README.md)
 - [Using the workbench and walking through the demo](docs/user-guide.md)
 - [GraphJSON, plain JSON and GraphML interchange](docs/formats.md)
 - [Implementation and database behavior](docs/implementation-notes.md)

@@ -2,7 +2,7 @@
 
 Case studies in building software with OpenAI models
 
-> **Draft for author review — updated 28 November 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
+> **Draft for author review — updated 5 December 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
 
 ## What this collection is exploring
 
@@ -14,6 +14,7 @@ Each project tests a different part of software development.
 
 | Case study | Engineering focus | AI use while running the application |
 | --- | --- | --- |
+| Constellation | Keeping graph files and database projections editable in one native workbench | Editing, layout and database queries run locally |
 | Same Spot | Keeping a reference photo, live camera preview, and saved shot in the same frame | Capture and comparison run on the device. The two sample images were generated in advance. |
 | Wyang | Animating a still photograph and keeping it playing behind desktop icons on macOS and GNOME | Optional OpenAI image edits create still variations. Animation runs locally. |
 | Temblor | Reproducing Quake III movement and running a full bot match on an existing OpenArena map | The bot runs locally in Rust/Wasm |
@@ -25,6 +26,10 @@ Each project tests a different part of software development.
 | Assemblavatar | Generating executable modelling code, inspecting rendered results, and managing refinement | GPT-6 Astra generates and evaluates models; handwritten examples and manual source builds work without an API key |
 
 The repository presents these applications as demonstrations of GPT6-assisted software development. Exact development-model attribution, original prompts, elapsed effort, and the division of human and agent work still need to be supplied for Digital Logic Laboratory, NotAVirus, and Assemblavatar. Assemblavatar's documented runtime model is a separate fact from the models used to build the application.
+
+## Constellation
+
+A graph file gives the workbench the whole graph. A large Grafeo database opens with a sample of up to 200 nodes. A newly created node used to disappear from view after a successful commit because refreshing loaded the original sample. The Rust adapter now refreshes the displayed entities by their native IDs and includes the newly committed ID. The same workbench can trace its own import workflow, from a button in the UI to the test that checks the database after reopening. [Database implementation notes](./constellation/docs/implementation-notes.md) · [System-design walkthrough](./constellation/demos/README.md)
 
 ## Same Spot
 

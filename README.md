@@ -14,7 +14,7 @@
 [![Canvas 2D](https://img.shields.io/badge/Graphics-Canvas%202D-355E3B)](./flip-slop/README.md)
 [![Contributions welcome](https://img.shields.io/badge/Contributions-welcome-brightgreen.svg)](#principles-of-participation)
 
-A collection of web, native desktop, and Android demos exploring 3D graphics, visual design, and playful experiences. Built with Bun, TypeScript, Three.js, Rust, and Kotlin, the projects include an architectural explorer, a tarot reading room, a helicopter cave expedition, a music composition desk, an orbital mechanics laboratory, a digital logic laboratory, a generative canvas and stop-motion studio, an AI-assisted procedural 3D modelling studio, a 7-a-side football game, a macOS and Ubuntu desktop companion, a solution-engineering workbench, an interactive crystal cavern, a space pinball table, an Earth-based night sky simulator, a Rust-based engine for Quake III Arena maps, an animated wallpaper editor (Wyang), and an Android camera for recreating photographs (Same Spot). Each demo is a standalone application with its own source code and setup instructions. YouTube walkthroughs are included where available.
+A collection of web, native desktop, and Android demos exploring 3D graphics, visual design, and playful experiences. Built with Bun, TypeScript, Three.js, Rust, and Kotlin, the projects include an architectural explorer, a tarot reading room, a helicopter cave expedition, a music composition desk, an orbital mechanics laboratory, a digital logic laboratory, a generative canvas and stop-motion studio, an AI-assisted procedural 3D modelling studio, a 7-a-side football game, a macOS and Ubuntu desktop companion, a solution-engineering workbench, an interactive crystal cavern, a space pinball table, an Earth-based night sky simulator, a Rust-based engine for Quake III Arena maps, an animated wallpaper editor (Wyang), an Android camera for recreating photographs (Same Spot), and a native graph workbench (Constellation). Each demo is a standalone application with its own source code and setup instructions. YouTube walkthroughs are included where available.
 
 **Elfspace took 15 minutes in total to develop with GPT-6.2 Astra.** Fly through its crystal cavern, pause for the twelve figures to gather, and switch on the proximity-sensitive score. The whole experience fits in one HTML file. [Try Elfspace](./dmt-experience/README.md) · [How these demos were built](./HOW_THESE_WERE_BUILT.md)
 
@@ -31,6 +31,8 @@ The earlier browser demos are tested to run on **macOS and Linux**. They should 
 Wyang plays animated wallpapers on **macOS** and **Ubuntu 26.04 with GNOME Shell 50 on Wayland**. You can preview the bundled harbor offline. [Wyang platform setup](./wayang/README.md#desktop-playback-and-installation)
 
 Same Spot runs on **Android 8.0 (API 26) or later**. Open `same-spot/` in Android Studio on macOS or Linux and select a phone or emulator. The bundled sample works offline. [Android build and setup](./same-spot/README.md#build-and-run)
+
+Constellation ships a **Linux x86_64** desktop package for X11 and Wayland. [Download and run Constellation](./constellation/README.md#linux-build)
 
 ## Run all demos
 
@@ -98,8 +100,8 @@ To launch Wyang from the repository root, run `./wayang/run-wayang.sh`. The edit
 
 | Portal | Default address | Behavior |
 | --- | --- | --- |
-| Plain, original portal | [http://localhost:3000/](http://localhost:3000/) | Browser cards open the apps. NotAVirus, Wyang, and Same Spot link to their native setup instructions. |
-| New preview portal | [http://localhost:3000/portal/](http://localhost:3000/portal/) | Cards open a description with a walkthrough when available. Elfspace, Fuel Left, Dipper, Temblor, and Same Spot open screenshot previews. Wyang plays a local harbor clip. Browser titles and **Open demo** links open the app in a new tab. Native entries provide **Source and setup**. |
+| Plain, original portal | [http://localhost:3000/](http://localhost:3000/) | Browser cards open the apps. NotAVirus, Wyang, Same Spot, and Constellation link to their native setup instructions. |
+| New preview portal | [http://localhost:3000/portal/](http://localhost:3000/portal/) | Cards open a description with a walkthrough when available. Elfspace, Fuel Left, Dipper, Temblor, Same Spot, and Constellation open screenshot previews. Wyang plays a local harbor clip. Browser titles and **Open demo** links open the app in a new tab. Native entries provide **Source and setup**. |
 
 The original [index.html](./index.html) uses a four-column desktop grid, two columns on tablets, and one on phones. It uses plain HTML, inline CSS, and relative image paths, so it needs no build or JavaScript and can also be opened directly from disk. Directly opened files use the default demo ports.
 
@@ -335,6 +337,18 @@ Choose a reference photo to overlay on the live camera view. Adjust its opacity,
 
 ---
 
+### Constellation — Native graph workbench
+
+Choose **Explore commerce architecture** to open a 3D view of an order flowing through the system. Select **Order API** to see its owner, the services it calls, and the event it emits. Switch to 2D or a table to inspect the same graph. The workbench edits GraphJSON and GraphML files and queries local Grafeo databases with GQL or Cypher.
+
+The first project walkthrough uses Constellation to explore its own design. Start with the 18-node import graph and follow the confirmation button to the transaction it triggers. The complete model contains 599 nodes and 834 relationships.
+
+<a href="./constellation/README.md"><img src="./images/constellation.png" alt="Constellation’s 3D order flow with Order API selected, connected services on the canvas, and typed properties in the Inspector" width="480"></a>
+
+[Source and setup](./constellation/README.md) · [Explore the system-design demo](./constellation/demos/README.md) · [How Constellation was built](./HOW_THESE_WERE_BUILT.md#constellation)
+
+---
+
 ## Principles of Participation
 
 Everyone is invited and welcome to contribute: open issues, propose pull requests, share ideas, or help improve documentation. Participation is open to all, regardless of background or viewpoint.
@@ -348,4 +362,4 @@ relevant OpenSpec artifacts when behavior or requirements change.
 
 Copyright (c) 2026 Iwan van der Kleijn
 
-The repository default is the [MIT License](LICENSE.md). Temblor’s engine is [GPL-2.0-or-later](./temblor/COPYING). Its bundled OpenArena content and dependencies carry their own [notices](./temblor/notices/ENGINE.md).
+The repository default is the [MIT License](LICENSE.md). Constellation uses the [Apache License 2.0](./constellation/LICENSE). Temblor’s engine is [GPL-2.0-or-later](./temblor/COPYING). Its bundled OpenArena content and dependencies carry their own [notices](./temblor/notices/ENGINE.md).

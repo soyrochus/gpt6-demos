@@ -15,6 +15,7 @@ pub(super) fn choose(id: window::Id, op: Op, source: Option<PathBuf>) -> Task<Op
             "",
             true,
         ),
+        #[cfg(feature = "database")]
         Op::CreateDb => (
             "Create Grafeo database",
             &["grafeo"],

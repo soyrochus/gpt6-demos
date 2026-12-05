@@ -136,7 +136,7 @@ impl Desktop {
     }
     fn open_path(&mut self, origin: window::Id, op: Op, path: PathBuf) -> Task<Event> {
         let key = identity(&path);
-        if !matches!(op, Op::CreateDb) {
+        if matches!(op, Op::Open | Op::OpenWrite) {
             if let Some((id, opening)) =
                 self.opening.iter_mut().find(|(_, entry)| entry.path == key)
             {
@@ -250,9 +250,9 @@ impl Desktop {
                         self.windows.get_mut(&id).unwrap().closing_after_save = None;
                         Task::none()
                     }
-                    Some(p) if matches!(op, Op::Open | Op::CreateDb | Op::OpenWrite) => {
-                        self.open_path(id, op, p)
-                    }
+                    Some(p) if matches!(op, Op::Open | Op::OpenWrite) => self.open_path(id, op, p),
+                    #[cfg(feature = "database")]
+                    Some(p) if matches!(op, Op::CreateDb) => self.open_path(id, op, p),
                     Some(p) => self.dispatch(id, Msg::Selected(op, p)),
                 }
             }

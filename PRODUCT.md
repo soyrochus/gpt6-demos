@@ -8,7 +8,7 @@ web
 
 ## Product Purpose
 
-GPT6 Demos is a collection of fifteen browser demos, two native desktop demos (NotAVirus and Wyang), and one native Android app (Same Spot). Its portal lets visitors discover the demos, watch previews and find the instructions for running each application.
+GPT6 Demos is a collection of fifteen browser demos, three native desktop demos (NotAVirus, Wyang, and Constellation), and one native Android app (Same Spot). Its portal lets visitors discover the demos, watch previews and find the instructions for running each application.
 
 ## Operating Context
 

@@ -47,10 +47,12 @@ pub enum Op {
     ExportView,
     Append,
     Workspace,
+    #[cfg(feature = "database")]
     CreateDb,
     OpenWrite,
     Import,
 }
+#[cfg(feature = "database")]
 type JobResult = (String, Graph, Option<Graph>, Option<Arc<serde_json::Value>>);
 #[derive(Clone, Debug)]
 pub enum Msg {
@@ -148,6 +150,7 @@ pub enum Msg {
     DiscardResult,
     Params(String),
     Run(bool),
+    #[cfg(feature = "database")]
     QueryDone(u64, std::result::Result<JobResult, String>),
     #[cfg(feature = "database")]
     ImportChecked(std::result::Result<Arc<Graph>, Arc<anyhow::Error>>),
@@ -163,19 +166,17 @@ pub enum Msg {
     ToggleConsole,
 }
 impl Msg {
-    fn is_worker_event(&self) -> bool {
+    fn completes_operation(&self) -> bool {
         match self {
-            Msg::Loaded(_)
-            | Msg::AppendReady(_)
-            | Msg::Saved(..)
-            | Msg::Layout(..)
-            | Msg::Frame(_)
-            | Msg::MetricDone(..)
-            | Msg::QueryDone(..) => true,
+            Msg::Loaded(_) | Msg::AppendReady(_) | Msg::Saved(..) => true,
             #[cfg(feature = "database")]
-            Msg::ImportChecked(_) | Msg::Edited(..) => true,
+            Msg::ImportChecked(_) | Msg::Edited(..) | Msg::QueryDone(..) => true,
             _ => false,
         }
+    }
+    fn is_worker_event(&self) -> bool {
+        self.completes_operation()
+            || matches!(self, Msg::Layout(..) | Msg::Frame(_) | Msg::MetricDone(..))
     }
 }
 #[derive(Clone)]
@@ -935,17 +936,10 @@ impl App {
             return Ok(task);
         }
         if self.busy
+            && !msg.completes_operation()
             && !matches!(
                 msg,
-                Msg::Stop
-                    | Msg::DiscardResult
-                    | Msg::Saved(..)
-                    | Msg::Loaded(..)
-                    | Msg::AppendReady(..)
-                    | Msg::QueryDone(..)
-                    | Msg::Zoom(..)
-                    | Msg::Drag { .. }
-                    | Msg::Pick(..)
+                Msg::Stop | Msg::DiscardResult | Msg::Zoom(..) | Msg::Drag { .. } | Msg::Pick(..)
             )
         {
             self.status = "Wait for the active operation".into();
@@ -1027,13 +1021,11 @@ impl App {
             }
             Msg::Selected(op, p) => {
                 match op {
-                    Op::Open | Op::OpenWrite | Op::CreateDb => {
-                        return Ok(self.load_task(
-                            p,
-                            !matches!(op, Op::Open),
-                            matches!(op, Op::CreateDb),
-                        ));
+                    Op::Open | Op::OpenWrite => {
+                        return Ok(self.load_task(p, matches!(op, Op::OpenWrite), false));
                     }
+                    #[cfg(feature = "database")]
+                    Op::CreateDb => return Ok(self.load_task(p, true, true)),
                     Op::SaveAs => {
                         return self.save_graph(&p, output_format(&p, false)?, true, false);
                     }
@@ -1947,6 +1939,7 @@ impl App {
                     task = self.run_query(c)?
                 }
             }
+            #[cfg(feature = "database")]
             Msg::QueryDone(id, r) => {
                 if id == self.session {
                     self.busy = false;
