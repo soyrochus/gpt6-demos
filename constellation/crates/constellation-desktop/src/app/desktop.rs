@@ -22,8 +22,19 @@ pub enum Event {
     Picker(window::Id, Op, Option<PathBuf>),
     #[cfg(not(target_os = "macos"))]
     Menu(window::Id, Option<usize>),
+    #[cfg(not(target_os = "macos"))]
+    EnterMenu(window::Id, usize),
     #[cfg(target_os = "macos")]
     NativeMenu(String),
+}
+
+#[derive(Clone, Copy)]
+struct OpenMenu {
+    owner: window::Id,
+    #[cfg(not(target_os = "macos"))]
+    index: usize,
+    #[cfg(not(target_os = "macos"))]
+    from_hover: bool,
 }
 
 #[derive(Default)]
@@ -31,7 +42,7 @@ pub struct Desktop {
     windows: BTreeMap<window::Id, App>,
     picking: BTreeSet<window::Id>,
     opening: BTreeMap<window::Id, PathBuf>,
-    menu: Option<(window::Id, usize)>,
+    menu: Option<OpenMenu>,
     #[cfg(target_os = "macos")]
     native: mac_menu::Native,
     #[cfg(target_os = "macos")]
@@ -177,7 +188,7 @@ impl Desktop {
         match event {
             Event::Opened => Task::none(),
             Event::Focused(id) => {
-                if self.menu.is_some_and(|(owner, _)| owner != id) {
+                if self.menu.is_some_and(|menu| menu.owner != id) {
                     self.menu = None;
                 }
                 #[cfg(target_os = "macos")]
@@ -191,7 +202,7 @@ impl Desktop {
                 self.windows.remove(&id);
                 self.opening.remove(&id);
                 self.picking.remove(&id);
-                if self.menu.is_some_and(|(owner, _)| owner == id) {
+                if self.menu.is_some_and(|menu| menu.owner == id) {
                     self.menu = None;
                 }
                 if self.windows.is_empty() {
@@ -202,8 +213,27 @@ impl Desktop {
             }
             #[cfg(not(target_os = "macos"))]
             Event::Menu(id, index) => {
-                let next = index.map(|i| (id, i));
-                self.menu = if self.menu == next { None } else { next };
+                self.menu = index.and_then(|index| {
+                    let already_clicked = self.menu.is_some_and(|menu| {
+                        menu.owner == id && menu.index == index && !menu.from_hover
+                    });
+                    (!already_clicked).then_some(OpenMenu {
+                        owner: id,
+                        index,
+                        from_hover: false,
+                    })
+                });
+                Task::none()
+            }
+            #[cfg(not(target_os = "macos"))]
+            Event::EnterMenu(id, index) => {
+                if let Some(menu) = &mut self.menu
+                    && menu.owner == id
+                    && menu.index != index
+                {
+                    menu.index = index;
+                    menu.from_hover = true;
+                }
                 Task::none()
             }
             Event::Picker(id, op, path) => {
@@ -294,17 +324,24 @@ impl Desktop {
                     "Tools" => 51.,
                     _ => 48.,
                 };
-                let is_open = self.menu == Some((id, i));
-                let item = button(text(menu.title).size(14))
+                let open = self.menu.filter(|menu| menu.owner == id);
+                let is_open = open.is_some_and(|menu| menu.index == i);
+                let enabled = !menu.items.is_empty() && app.pending.is_none();
+                let label = container(text(menu.title).size(14))
                     .width(width)
                     .padding([5, 7])
-                    .style(if is_open { style::pill } else { button::text });
-                bar = bar.push(
-                    item.on_press_maybe(
-                        (!menu.items.is_empty() && app.pending.is_none())
-                            .then_some(Event::Menu(id, Some(i))),
-                    ),
-                );
+                    .clip(true)
+                    .style(move |theme| style::menu_heading(theme, enabled, is_open));
+                let mut heading = mouse_area(label);
+                if enabled {
+                    heading = heading
+                        .on_press(Event::Menu(id, Some(i)))
+                        .interaction(iced::mouse::Interaction::Pointer);
+                    if open.is_some() && !is_open {
+                        heading = heading.on_enter(Event::EnterMenu(id, i));
+                    }
+                }
+                bar = bar.push(heading);
                 if is_open {
                     let items =
                         menu.items
@@ -314,7 +351,8 @@ impl Desktop {
                                     button(text(s).size(14))
                                         .padding([6, 12])
                                         .width(Fill)
-                                        .style(button::text)
+                                        .clip(true)
+                                        .style(style::menu_item)
                                         .on_press(Event::Document(id, msg)),
                                 )
                             });
@@ -330,17 +368,16 @@ impl Desktop {
                 x += width + 1.;
             }
             let menu_bar = container(bar).height(39).padding([3, 12]).center_y(39);
-            let editor: Element<'_, Event> = if let Some((x, items)) = popup {
-                stack![
-                    body,
-                    mouse_area(Space::new().width(Fill).height(Fill))
-                        .on_press(Event::Menu(id, None)),
-                    pin(opaque(items)).position(Point::new(x, 0.))
-                ]
-                .into()
-            } else {
-                body
-            };
+            // Keep the document at the same widget-tree position when a menu opens.
+            let mut editor = stack![body];
+            if let Some((x, items)) = popup {
+                editor = editor
+                    .push(
+                        mouse_area(Space::new().width(Fill).height(Fill))
+                            .on_press(Event::Menu(id, None)),
+                    )
+                    .push(pin(opaque(items)).position(Point::new(x, 0.)));
+            }
             column![menu_bar, editor].height(Fill).into()
         }
     }

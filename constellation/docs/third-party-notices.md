@@ -2,6 +2,8 @@
 
 The Linux x86_64 software build resolves the following dependencies. The license expressions come from the locked packages. Individual license texts and copyright notices accompany their sources.
 
+The workspace carries a local patch to the MIT-licensed `iced_tiny_skia` 0.14.1. The Linux archive includes the upstream copyright and permission notice in `licenses/iced_tiny_skia-0.14.1/LICENSE`.
+
 | Crate | Version | Declared license |
 |---|---|---|
 | ab_glyph | 0.2.32 | Apache-2.0 |

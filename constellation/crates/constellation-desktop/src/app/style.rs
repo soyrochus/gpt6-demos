@@ -55,6 +55,31 @@ pub fn pill(t: &Theme, s: button::Status) -> button::Style {
     style.border = border::rounded(18);
     style
 }
+#[cfg(not(target_os = "macos"))]
+pub fn menu_heading(theme: &Theme, enabled: bool, open: bool) -> container::Style {
+    if open {
+        let selected = pill(theme, button::Status::Hovered);
+        container::Style {
+            background: selected.background,
+            border: selected.border,
+            text_color: Some(selected.text_color),
+            ..container::Style::default()
+        }
+    } else if enabled {
+        container::Style::default()
+    } else {
+        container::Style::default().color(button::text(theme, button::Status::Disabled).text_color)
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn menu_item(theme: &Theme, status: button::Status) -> button::Style {
+    match status {
+        button::Status::Hovered | button::Status::Pressed => pill(theme, status),
+        _ => button::text(theme, status),
+    }
+}
+
 pub fn selected(t: &Theme, s: button::Status) -> button::Style {
     let mut style = button::primary(t, s);
     style.border = border::rounded(18);

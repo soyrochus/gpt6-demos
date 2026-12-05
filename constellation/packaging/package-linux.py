@@ -35,9 +35,11 @@ for directory in ("docs", "fixtures", "packaging"):
             entries[str(file.relative_to(root))] = file
 
 for pkg in metadata["packages"]:
-    if (pkg["name"], pkg["version"]) not in active or pkg["source"] is None:
-        continue
     base = Path(pkg["manifest_path"]).parent
+    if (pkg["name"], pkg["version"]) not in active:
+        continue
+    if pkg["source"] is None and not base.is_relative_to(root / "vendor"):
+        continue
     for path in sorted(base.iterdir()):
         if path.name.upper().startswith(("LICENSE", "LICENCE", "COPYING", "NOTICE", "COPYRIGHT")):
             files = [path] if path.is_file() else sorted(p for p in path.rglob("*") if p.is_file())

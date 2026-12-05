@@ -3,6 +3,9 @@ resolver = "3"
 members = ["crates/*"]
 default-members = ["crates/constellation-desktop"]
 
+[patch.crates-io]
+iced_tiny_skia = { path = "vendor/iced_tiny_skia" }
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"

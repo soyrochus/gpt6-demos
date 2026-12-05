@@ -56,54 +56,68 @@ pub fn label_color(label: Option<&str>) -> Color {
 pub fn emblem<'a>(size: f32) -> iced::Element<'a, Msg> {
     struct Emblem;
     impl canvas::Program<Msg> for Emblem {
-        type State = ();
+        type State = canvas::Cache;
         fn draw(
             &self,
-            _: &(),
+            cache: &Self::State,
             renderer: &Renderer,
             _: &Theme,
             b: Rectangle,
             _: mouse::Cursor,
         ) -> Vec<Geometry> {
-            let mut f = Frame::new(renderer, b.size());
-            let s = b.width.min(b.height);
-            let pt = |x: f32, y: f32| Point::new(s * x, s * y);
-            f.fill(
-                &Path::rounded_rectangle(
-                    Point::ORIGIN,
-                    b.size(),
-                    iced::border::Radius::from(s * 0.3),
-                ),
-                canvas::gradient::Linear::new(pt(0., 0.), pt(1., 1.))
-                    .add_stop(0., iced::color!(0xdcc7ff))
-                    .add_stop(1., iced::color!(0xab88e6)),
-            );
-            let c = iced::color!(0x433059);
-            for (a, z) in [
-                (pt(0.24, 0.58), pt(0.49, 0.25)),
-                (pt(0.49, 0.25), pt(0.77, 0.47)),
-                (pt(0.77, 0.47), pt(0.6, 0.76)),
-                (pt(0.6, 0.76), pt(0.24, 0.58)),
-            ] {
-                f.stroke(
-                    &Path::line(a, z),
-                    Stroke::default().with_color(c).with_width(s * 0.039),
+            vec![cache.draw(renderer, b.size(), |f| {
+                let s = b.width.min(b.height);
+                let pt = |x: f32, y: f32| Point::new(s * x, s * y);
+                f.fill(
+                    &Path::rounded_rectangle(
+                        Point::ORIGIN,
+                        b.size(),
+                        iced::border::Radius::from(s * 0.3),
+                    ),
+                    canvas::gradient::Linear::new(pt(0., 0.), pt(1., 1.))
+                        .add_stop(0., iced::color!(0xdcc7ff))
+                        .add_stop(1., iced::color!(0xab88e6)),
                 );
-            }
-            for pos in [
-                pt(0.24, 0.58),
-                pt(0.49, 0.25),
-                pt(0.77, 0.47),
-                pt(0.6, 0.76),
-            ] {
-                f.fill(&Path::circle(pos, s * 0.075), c);
-            }
-            vec![f.into_geometry()]
+                let c = iced::color!(0x433059);
+                for (a, z) in [
+                    (pt(0.24, 0.58), pt(0.49, 0.25)),
+                    (pt(0.49, 0.25), pt(0.77, 0.47)),
+                    (pt(0.77, 0.47), pt(0.6, 0.76)),
+                    (pt(0.6, 0.76), pt(0.24, 0.58)),
+                ] {
+                    f.stroke(
+                        &Path::line(a, z),
+                        Stroke::default().with_color(c).with_width(s * 0.039),
+                    );
+                }
+                for pos in [
+                    pt(0.24, 0.58),
+                    pt(0.49, 0.25),
+                    pt(0.77, 0.47),
+                    pt(0.6, 0.76),
+                ] {
+                    f.fill(&Path::circle(pos, s * 0.075), c);
+                }
+            })]
         }
     }
     iced::widget::canvas(Emblem).width(size).height(size).into()
 }
+#[derive(Default)]
+pub struct SceneCache {
+    geometry: canvas::Cache,
+    dense_image: std::cell::RefCell<Option<iced::widget::image::Handle>>,
+}
+
+impl SceneCache {
+    pub fn clear(&mut self) {
+        self.geometry.clear();
+        *self.dense_image.get_mut() = None;
+    }
+}
+
 pub struct Scene<'a> {
+    pub cache: &'a SceneCache,
     pub graph: &'a Graph,
     pub view: &'a View,
     pub spatial: bool,
@@ -432,12 +446,42 @@ impl canvas::Program<Msg> for Scene<'_> {
         b: Rectangle,
         _: mouse::Cursor,
     ) -> Vec<Geometry> {
-        let mut f = Frame::new(r, b.size());
-        let ink = if self.light {
+        let geometry = self.cache.geometry.draw(r, b.size(), |frame| {
+            let raster = self.draw_graph(frame, b);
+            *self.cache.dense_image.borrow_mut() = raster.map(dense::Raster::image);
+        });
+        let mut layers = Vec::new();
+        if let Some(image) = self.cache.dense_image.borrow().as_ref() {
+            let mut base = Frame::new(r, b.size());
+            base.draw_image(Rectangle::with_size(b.size()), image);
+            layers.push(base.into_geometry());
+        }
+        layers.push(geometry);
+        if let Some((a, z)) = gesture.marquee {
+            let origin = Point::new(a.x.min(z.x), a.y.min(z.y));
+            let size = iced::Size::new((a.x - z.x).abs(), (a.y - z.y).abs());
+            let mut overlay = Frame::new(r, b.size());
+            overlay.stroke(
+                &Path::rectangle(origin, size),
+                Stroke::default().with_color(self.ink()),
+            );
+            layers.push(overlay.into_geometry());
+        }
+        layers
+    }
+}
+
+impl Scene<'_> {
+    fn ink(&self) -> Color {
+        if self.light {
             Color::from_rgb8(24, 43, 61)
         } else {
             iced::color!(0xedeaf8)
-        };
+        }
+    }
+
+    fn draw_graph(&self, f: &mut Frame, b: Rectangle) -> Option<dense::Raster> {
+        let ink = self.ink();
         let background = if self.light {
             Color::from_rgb8(236, 243, 246)
         } else {
@@ -645,28 +689,65 @@ impl canvas::Program<Msg> for Scene<'_> {
                 });
             }
         }
-        if let Some((a, z)) = gesture.marquee {
-            let origin = Point::new(a.x.min(z.x), a.y.min(z.y));
-            let size = iced::Size::new((a.x - z.x).abs(), (a.y - z.y).abs());
-            f.stroke(
-                &Path::rectangle(origin, size),
-                Stroke::default().with_color(ink),
-            );
-        }
-        if let Some(bitmap) = raster {
-            let mut base = Frame::new(r, b.size());
-            let image = bitmap.image();
-            base.draw_image(Rectangle::with_size(b.size()), &image);
-            vec![base.into_geometry(), f.into_geometry()]
-        } else {
-            vec![f.into_geometry()]
-        }
+        raster
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dense_image_is_reused_until_the_scene_or_viewport_changes() {
+        use canvas::Program;
+        let graph = Graph {
+            nodes: (0..250)
+                .map(|i| constellation_core::Node {
+                    id: i.to_string(),
+                    labels: vec![],
+                    properties: Default::default(),
+                })
+                .collect(),
+            ..Default::default()
+        };
+        let mut cache = SceneCache::default();
+        let view = View::default();
+        let empty = BTreeSet::new();
+        let metrics = Default::default();
+        let renderer = Renderer::new(iced::Font::DEFAULT, 16.into());
+        let draw = |cache: &SceneCache, width| {
+            let scene = Scene {
+                cache,
+                graph: &graph,
+                view: &view,
+                spatial: false,
+                selected: None,
+                multi: &empty,
+                path: &empty,
+                path_nodes: &empty,
+                metrics: &metrics,
+                component_style: false,
+                light: false,
+                labels: true,
+                edges: true,
+            };
+            let layers = scene.draw(
+                &Gesture::default(),
+                &renderer,
+                &Theme::Dark,
+                Rectangle::with_size(iced::Size::new(width, 100.)),
+                mouse::Cursor::Unavailable,
+            );
+            assert_eq!(layers.len(), 2);
+            cache.dense_image.borrow().as_ref().unwrap().id()
+        };
+        let first = draw(&cache, 180.);
+        assert_eq!(first, draw(&cache, 180.));
+        let resized = draw(&cache, 200.);
+        assert_ne!(first, resized);
+        cache.clear();
+        assert_ne!(resized, draw(&cache, 200.));
+    }
+
     #[test]
     fn perspective_rotation_and_clipped_edge() {
         let graph = Graph::default();
@@ -679,7 +760,9 @@ mod tests {
         v.positions.insert("b".into(), [0.01, 0.01, 4.]);
         let empty = BTreeSet::new();
         let metrics = Default::default();
+        let cache = SceneCache::default();
         let scene = |view| Scene {
+            cache: &cache,
             graph: &graph,
             view,
             spatial: true,

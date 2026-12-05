@@ -212,6 +212,7 @@ pub struct Metrics {
 pub struct App {
     doc: Document,
     visible: Graph,
+    scene_cache: scene::SceneCache,
     label_counts: std::collections::BTreeMap<String, usize>,
     type_counts: std::collections::BTreeMap<String, usize>,
     format: Format,
@@ -284,6 +285,7 @@ impl App {
         let mut a = Self {
             doc: Document::default(),
             visible: Graph::default(),
+            scene_cache: Default::default(),
             label_counts: Default::default(),
             type_counts: Default::default(),
             format: Format::Native,
@@ -476,6 +478,10 @@ impl App {
             .take((saved.node_limit as usize * 20).min(20000))
             .cloned()
             .collect();
+        // Repeated search edits can leave an empty projection on screen.
+        if !self.visible.nodes.is_empty() || !nodes.is_empty() {
+            self.scene_cache.clear();
+        }
         self.visible = Graph {
             nodes,
             edges,
@@ -669,6 +675,29 @@ impl App {
         self.doc.dirty() || self.ws_dirty
     }
     pub fn update(&mut self, msg: Msg) -> Task<Msg> {
+        // Widget-local hover, scrolling and caret redraws can reuse the entire graph.
+        // Invalidate conservatively for document commands, including worker completions.
+        if !matches!(
+            &msg,
+            Msg::Inspector
+                | Msg::Panels
+                | Msg::PanelWidth(..)
+                | Msg::SearchFocus
+                | Msg::Search(_)
+                | Msg::AnalysisTools
+                | Msg::ManageViews
+                | Msg::Settings
+                | Msg::Help
+                | Msg::Field(..)
+                | Msg::PropertyKey(_)
+                | Msg::PropertyType(_)
+                | Msg::PropertyValue(_)
+                | Msg::Query(_)
+                | Msg::Params(_)
+                | Msg::ViewName(_)
+        ) {
+            self.scene_cache.clear();
+        }
         match self.handle(msg) {
             Ok(task) => task,
             Err(e) => {

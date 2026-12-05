@@ -1,6 +1,6 @@
 # 002 · Optimize interactive repaint performance
 
-**Status** Proposed · 5 December 2026  
+**Status** Implemented · 5 December 2026 · [Release measurements and verification](../docs/acceptance.md#interactive-repaint-performance) · [Explorer and Inspector follow-up](../docs/acceptance.md#explorer-and-inspector-responsiveness)
 **Applies to** The native Constellation desktop workbench, using Iced 0.14.0 and its Tiny-Skia software backend.
 
 ## 1. Objective

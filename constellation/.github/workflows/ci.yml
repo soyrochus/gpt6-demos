@@ -16,8 +16,11 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
+      - run: cargo test --locked -p iced_tiny_skia --lib
       - run: cargo build -p constellation-desktop --locked --no-default-features --features software
       - run: cargo build --workspace --locked --release
+      - if: runner.os == 'Linux'
+        run: CONSTELLATION_TEST_BINARY="$PWD/target/release/constellation" cargo test --locked -p constellation-desktop --test repaint_x11 presented_pixels_match_full_repaint -- --ignored
       - uses: actions/upload-artifact@v4
         with:
           name: constellation-${{ matrix.os }}

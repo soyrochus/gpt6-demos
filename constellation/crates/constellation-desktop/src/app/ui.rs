@@ -8,6 +8,7 @@ use iced::{
 };
 fn action<'a>(s: &'a str, m: Msg) -> iced::widget::Button<'a, Msg> {
     button(text(s).size(13))
+        .clip(true)
         .style(style::pill)
         .padding([6, 12])
         .on_press(m)
@@ -394,6 +395,7 @@ impl App {
                     .spacing(7)
                     .align_y(iced::Center),
                 )
+                .clip(true)
                 .padding([4, 6])
                 .width(Fill)
                 .style(button::text)
@@ -417,6 +419,7 @@ impl App {
         for n in self.visible.nodes.iter().take(200) {
             items = items.push(
                 button(text(n.caption()).size(13))
+                    .clip(true)
                     .width(Fill)
                     .style(button::text)
                     .on_press(Msg::FocusNode(n.id.clone())),
@@ -520,6 +523,7 @@ impl App {
         } else {
             center = center.push(
                 canvas(scene::Scene {
+                    cache: &self.scene_cache,
                     graph: &self.visible,
                     view: self.camera(),
                     spatial: current.mode == Mode::Spatial,
@@ -642,6 +646,7 @@ impl App {
                                 .size(13),
                             )
                             .on_press(Msg::Pick(false, key.clone()))
+                            .clip(true)
                             .style(button::text),
                         );
                     }
@@ -669,6 +674,7 @@ impl App {
                             ))
                             .size(12),
                         )
+                        .clip(true)
                         .style(button::text)
                         .on_press(Msg::Pick(true, e.id.clone())),
                     );
