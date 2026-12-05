@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "oversized-h1",
+        "value": "*",
+        "files": [
+          "temblor/docs/bringing-quake-iii-to-rust.html"
+        ],
+        "createdAt": "2026-12-01T20:40:51.500Z",
+        "reason": "Codex verified in Chromium that the headline wraps to two lines at both 375px and 1280px. Its computed sizes are 32.4px and 43.2px, while the scanner reports 176px."
+      }
+    ]
+  }
+}

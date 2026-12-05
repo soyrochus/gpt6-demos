@@ -7,6 +7,9 @@ fn document_edit_workspace_restore() {
     let dir = tempfile::tempdir().unwrap();
     let mut app = App::boot(None, false);
     send(&mut app, Msg::File(Op::Demo));
+    assert_eq!(app.visible.nodes.len(), 9);
+    assert_eq!(app.selected.as_ref().unwrap().1, "order-api");
+    send(&mut app, Msg::SwitchView(0));
     let n = app.visible.nodes.len();
     send(&mut app, Msg::NewNode);
     send(&mut app, Msg::Apply);
@@ -58,7 +61,8 @@ fn zoom_anchor_drag_and_fit() {
     let mut app = App::boot(None, true);
     send(&mut app, Msg::Fit);
     assert!(app.camera().zoom.is_finite());
-    app.file_dialog(Op::Demo).unwrap();
+    let _ = app.begin_file_operation(Op::Demo).unwrap();
+    send(&mut app, Msg::SwitchView(0));
     let anchor = [0.35, -0.28];
     let world = |v: &View| {
         [
@@ -93,16 +97,12 @@ fn commerce_demo_through_workers_and_native_database() {
         complete(a, task);
     }
     fn file(a: &mut App, op: Op, p: &Path) {
-        run(a, Msg::File(op));
-        if a.pending.is_some() {
-            run(a, Msg::Confirm)
-        }
-        run(a, Msg::Path(p.display().to_string()));
-        run(a, Msg::Go);
+        run(a, Msg::Selected(op, p.to_owned()));
     }
     let dir = tempfile::tempdir().unwrap();
     let mut a = App::boot(None, false);
     run(&mut a, Msg::File(Op::Demo));
+    run(&mut a, Msg::SwitchView(0));
     run(&mut a, Msg::Fit);
     run(&mut a, Msg::Mode(Mode::Spatial));
     run(&mut a, Msg::Force);

@@ -35,6 +35,74 @@ impl Default for View {
         }
     }
 }
+pub fn label_color(label: Option<&str>) -> Color {
+    match label {
+        Some("Service" | "UseCase") => iced::color!(0xba99ff),
+        Some("Domain" | "CommandDefinition") => iced::color!(0x81b6ff),
+        Some("Entity" | "FunctionDefinition") => iced::color!(0x66d4bd),
+        Some("Event" | "Interaction") => iced::color!(0xf1b47a),
+        Some("Team") => iced::color!(0xe49fc1),
+        Some("ExternalSystem") | None => iced::color!(0xacb8ce),
+        Some(s) => {
+            let hues: [u32; 6] = [0xc5a5fc, 0x87baf0, 0x7adacb, 0xe7b485, 0xc4cea2, 0xdca2bd];
+            let rgb = hues[s
+                .bytes()
+                .fold(0usize, |h, b| h.wrapping_mul(31).wrapping_add(b as usize))
+                % hues.len()];
+            Color::from_rgb8((rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8)
+        }
+    }
+}
+pub fn emblem<'a>(size: f32) -> iced::Element<'a, Msg> {
+    struct Emblem;
+    impl canvas::Program<Msg> for Emblem {
+        type State = ();
+        fn draw(
+            &self,
+            _: &(),
+            renderer: &Renderer,
+            _: &Theme,
+            b: Rectangle,
+            _: mouse::Cursor,
+        ) -> Vec<Geometry> {
+            let mut f = Frame::new(renderer, b.size());
+            let s = b.width.min(b.height);
+            let pt = |x: f32, y: f32| Point::new(s * x, s * y);
+            f.fill(
+                &Path::rounded_rectangle(
+                    Point::ORIGIN,
+                    b.size(),
+                    iced::border::Radius::from(s * 0.3),
+                ),
+                canvas::gradient::Linear::new(pt(0., 0.), pt(1., 1.))
+                    .add_stop(0., iced::color!(0xdcc7ff))
+                    .add_stop(1., iced::color!(0xab88e6)),
+            );
+            let c = iced::color!(0x433059);
+            for (a, z) in [
+                (pt(0.24, 0.58), pt(0.49, 0.25)),
+                (pt(0.49, 0.25), pt(0.77, 0.47)),
+                (pt(0.77, 0.47), pt(0.6, 0.76)),
+                (pt(0.6, 0.76), pt(0.24, 0.58)),
+            ] {
+                f.stroke(
+                    &Path::line(a, z),
+                    Stroke::default().with_color(c).with_width(s * 0.039),
+                );
+            }
+            for pos in [
+                pt(0.24, 0.58),
+                pt(0.49, 0.25),
+                pt(0.77, 0.47),
+                pt(0.6, 0.76),
+            ] {
+                f.fill(&Path::circle(pos, s * 0.075), c);
+            }
+            vec![f.into_geometry()]
+        }
+    }
+    iced::widget::canvas(Emblem).width(size).height(size).into()
+}
 pub struct Scene<'a> {
     pub graph: &'a Graph,
     pub view: &'a View,
@@ -50,6 +118,23 @@ pub struct Scene<'a> {
     pub edges: bool,
 }
 impl Scene<'_> {
+    fn is_selected(&self, key: &str) -> bool {
+        self.selected.is_some_and(|(edge, id)| !*edge && id == key) || self.multi.contains(key)
+    }
+    fn glyph_radius(&self, key: &str) -> f32 {
+        let selected = self.is_selected(key);
+        let radius = self
+            .metrics
+            .ranks
+            .get(key)
+            .map(|rank| 4. + ((*rank * self.graph.nodes.len() as f64).sqrt() as f32 * 4.).min(16.))
+            .unwrap_or(if selected { 22. } else { 11. });
+        if self.graph.nodes.len() >= 250 && !selected {
+            radius.min(5.)
+        } else {
+            radius
+        }
+    }
     fn camera_space(&self, point: [f64; 3]) -> [f64; 3] {
         let v = self.view;
         let [x, y, z] = std::array::from_fn(|i| point[i] - v.target[i]);
@@ -231,7 +316,7 @@ impl canvas::Program<Msg> for Scene<'_> {
                 let hit = self
                     .points(b)
                     .into_iter()
-                    .filter(|(_, v)| v.0.distance(p) < 14.)
+                    .filter(|(key, v)| v.0.distance(p) < self.glyph_radius(key) + 4.)
                     .min_by(|a, b| {
                         let depth = if self.spatial {
                             b.1.1.total_cmp(&a.1.1)
@@ -351,12 +436,12 @@ impl canvas::Program<Msg> for Scene<'_> {
         let ink = if self.light {
             Color::from_rgb8(24, 43, 61)
         } else {
-            Color::from_rgb8(214, 228, 237)
+            iced::color!(0xedeaf8)
         };
         let background = if self.light {
             Color::from_rgb8(236, 243, 246)
         } else {
-            Color::from_rgb8(14, 24, 36)
+            iced::color!(0x1a1a27)
         };
         let mut raster = if self.graph.nodes.len() >= 250 {
             dense::Raster::new(b.size(), background)
@@ -364,7 +449,29 @@ impl canvas::Program<Msg> for Scene<'_> {
             None
         };
         if raster.is_none() {
-            f.fill_rectangle(Point::ORIGIN, b.size(), background);
+            let near = if self.light {
+                Color::WHITE
+            } else {
+                iced::color!(0x2d293c)
+            };
+            let wash = canvas::gradient::Linear::new(Point::ORIGIN, Point::new(b.width, b.height))
+                .add_stop(0., near)
+                .add_stop(0.9, background);
+            f.fill(
+                &Path::rounded_rectangle(Point::ORIGIN, b.size(), 10.0.into()),
+                wash,
+            );
+            if self.graph.nodes.len() < 90 {
+                let step = 28.max((b.width.max(b.height) / 64.) as usize);
+                let grid = Path::new(|path| {
+                    for x in (step / 2..b.width as usize).step_by(step) {
+                        for y in (step / 2..b.height as usize).step_by(step) {
+                            path.circle(Point::new(x as f32, y as f32), 0.8);
+                        }
+                    }
+                });
+                f.fill(&grid, ink.scale_alpha(0.17));
+            }
         }
         let p = self.points(b);
         let mut lanes = BTreeMap::new();
@@ -376,8 +483,10 @@ impl canvas::Program<Msg> for Scene<'_> {
                 || self.selected.is_some_and(|(edge, id)| *edge && id == &e.id);
             let color = if hi {
                 Color::from_rgb8(255, 182, 89)
+            } else if self.light {
+                iced::color!(0x81768e)
             } else {
-                Color::from_rgb8(88, 119, 145)
+                iced::color!(0x9388a5)
             };
             let stroke = Stroke::default()
                 .with_width(if hi { 3. } else { 1.4 })
@@ -412,7 +521,8 @@ impl canvas::Program<Msg> for Scene<'_> {
                 );
                 if e.directed {
                     let angle = (b.y - mid.y).atan2(b.x - mid.x);
-                    let tip = Point::new(b.x - 9. * angle.cos(), b.y - 9. * angle.sin());
+                    let inset = self.glyph_radius(&e.target) + 1.;
+                    let tip = Point::new(b.x - inset * angle.cos(), b.y - inset * angle.sin());
                     f.fill(
                         &Path::new(|p| {
                             p.move_to(tip);
@@ -438,16 +548,8 @@ impl canvas::Program<Msg> for Scene<'_> {
             .collect();
         nodes.sort_by(|a, b| a.1.1.total_cmp(&b.1.1));
         for (n, (p, _)) in nodes {
-            let selected = self
-                .selected
-                .is_some_and(|(edge, id)| !*edge && id == &n.id)
-                || self.multi.contains(&n.id);
-            let color = match n.labels.first().map(String::as_str) {
-                Some("Domain") => Color::from_rgb8(241, 179, 93),
-                Some("Event") => Color::from_rgb8(195, 153, 232),
-                Some("Service") => Color::from_rgb8(91, 204, 182),
-                _ => Color::from_rgb8(120, 174, 225),
-            };
+            let selected = self.is_selected(&n.id);
+            let color = label_color(n.labels.first().map(String::as_str));
             let color = if self.component_style {
                 self.metrics
                     .components
@@ -471,29 +573,44 @@ impl canvas::Program<Msg> for Scene<'_> {
             } else {
                 color
             };
-            let radius = self
-                .metrics
-                .ranks
-                .get(&n.id)
-                .map(|x| 4. + ((*x * self.graph.nodes.len() as f64).sqrt() as f32 * 4.).min(16.))
-                .unwrap_or(7.);
+            let radius = self.glyph_radius(&n.id);
             if let Some(bitmap) = raster.as_mut()
                 && !selected
             {
                 bitmap.disc(p, radius.min(5.), color)
             } else {
-                f.fill(&Path::circle(p, radius), color)
+                let highlight = Color::from_rgb(
+                    color.r * 0.4 + 0.6,
+                    color.g * 0.4 + 0.6,
+                    color.b * 0.4 + 0.6,
+                );
+                let shadow = Color::from_rgb(color.r * 0.56, color.g * 0.56, color.b * 0.65);
+                let fill = canvas::gradient::Linear::new(
+                    Point::new(p.x - radius * 0.65, p.y - radius),
+                    Point::new(p.x + radius * 0.6, p.y + radius),
+                )
+                .add_stop(0., highlight)
+                .add_stop(0.44, color)
+                .add_stop(1., shadow);
+                f.fill(&Path::circle(p, radius), fill)
             }
             if selected {
                 f.stroke(
-                    &Path::circle(p, 11.),
+                    &Path::circle(p, radius + 9.),
+                    Stroke::default()
+                        .with_color(color.scale_alpha(0.25))
+                        .with_width(1.),
+                );
+                f.stroke(
+                    &Path::circle(p, radius + 4.),
                     Stroke::default().with_color(ink).with_width(2.),
                 )
             }
             if self.labels && (self.graph.nodes.len() < 90 || selected) {
                 f.fill_text(canvas::Text {
                     content: n.caption().chars().take(40).collect(),
-                    position: Point::new(p.x + 11., p.y - 9.),
+                    align_x: iced::alignment::Horizontal::Center.into(),
+                    position: Point::new(p.x, p.y + radius + if selected { 9. } else { 4. }),
                     color: ink,
                     size: 12.into(),
                     ..Default::default()

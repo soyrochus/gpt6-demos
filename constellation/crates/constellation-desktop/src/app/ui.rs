@@ -1,87 +1,52 @@
 use super::*;
 use iced::{
-    Element, Fill, Length,
+    Color, Element, Fill, Font,
     widget::{
-        Column, Space, button, canvas, checkbox, column, container, row, scrollable, text,
+        Column, Space, button, canvas, checkbox, column, container, row, scrollable, slider, text,
         text_input,
     },
 };
 fn action<'a>(s: &'a str, m: Msg) -> iced::widget::Button<'a, Msg> {
-    button(text(s).size(14))
-        .style(button::secondary)
+    button(text(s).size(13))
+        .style(style::pill)
+        .padding([6, 12])
         .on_press(m)
-        .padding([6, 10])
 }
 fn section(s: &str) -> iced::widget::Text<'_> {
-    text(s).size(13).color(iced::Color::from_rgb8(85, 170, 170))
+    text(s).size(13).font(Font {
+        weight: iced::font::Weight::Semibold,
+        ..Font::DEFAULT
+    })
+}
+fn heading<'a>(s: impl Into<String>, size: u32) -> iced::widget::Text<'a> {
+    text(s.into()).size(size).font(Font {
+        weight: iced::font::Weight::Semibold,
+        ..Font::DEFAULT
+    })
+}
+fn dot<'a>(c: Color) -> Element<'a, Msg> {
+    container(Space::new().width(9).height(9))
+        .style(move |_| {
+            container::Style::default()
+                .background(c)
+                .border(iced::border::rounded(9))
+        })
+        .into()
 }
 impl App {
     pub fn view(&self) -> Element<'_, Msg> {
-        let mut shell = column![
-            row![
-                text("Constellation").size(23),
-                Space::new().width(Fill),
-                text(if self.welcome {
-                    "Graph workbench".into()
-                } else {
-                    self.name()
-                })
-                .size(16),
-                action(
-                    if self.light {
-                        "Dark theme"
-                    } else {
-                        "Light theme"
-                    },
-                    Msg::Theme
-                )
-            ]
-            .spacing(14)
-            .align_y(iced::Center)
-        ]
-        .spacing(10)
-        .padding(14);
-        if let Some((prompt, _)) = &self.pending {
-            let mut choices = row![
-                action("Confirm", Msg::Confirm),
-                action("Cancel", Msg::Cancel)
-            ]
-            .spacing(8);
-            if self.dirty() {
-                choices = choices.push(action("Save changes", Msg::ConfirmSave))
-            }
-            shell = shell.push(text(prompt)).push(choices)
-        } else if let Some(op) = &self.file {
-            shell = shell
-                .push(
-                    text(match op {
-                        Op::Open => "Open graph, database or workspace",
-                        Op::SaveAs => "Save graph as",
-                        Op::Export(true) => "Export portable GraphML",
-                        Op::Export(false) => "Export extended GraphML",
-                        Op::ExportResult => "Export query table as JSON",
-                        Op::ExportNative => "Export database as GraphJSON",
-                        Op::Append => "Append graph to document · colliding IDs are rejected",
-                        Op::ExportView => "Export visible subset only (.graphjson or .graphml)",
-                        Op::Workspace => "Save workspace (.constellation.json)",
-                        Op::CreateDb => "Create database (.grafeo)",
-                        Op::OpenWrite => "Open database writable · edits commit immediately",
-                        Op::Import => "Import graph into current database in one transaction",
-                        _ => "File",
-                    })
-                    .size(24),
-                )
-                .push(
-                    row![
-                        text_input("File path", &self.input)
-                            .on_input(Msg::Path)
-                            .on_submit(Msg::Go),
-                        action("Browse…", Msg::Browse)
-                    ]
-                    .spacing(8),
-                )
-                .push(row![action("Continue", Msg::Go), action("Cancel", Msg::Cancel)].spacing(8))
-        } else if let Some(f) = &self.form {
+        let mut shell = column![]
+            .padding([8, 12])
+            .spacing(8)
+            .width(Fill)
+            .height(Fill);
+        if self.help {
+            shell=shell.push(container(row![column![heading("Workbench shortcuts",20),
+                text("Ctrl / ⌘ + O   Open     ·     Shift + Ctrl / ⌘ + N   New window     ·     Ctrl / ⌘ + W   Close window").size(13),
+                text("Ctrl / ⌘ + S   Save     ·     Ctrl / ⌘ + F   Search     ·     Esc   Cancel").size(13)].spacing(5),
+                Space::new().width(Fill),action("Done",Msg::Help)].align_y(iced::Center)).style(style::elevated).padding(12))
+        }
+        if let Some(f) = &self.form {
             shell = shell
                 .push(section(if f.edge { "RELATIONSHIP" } else { "NODE" }))
                 .push(text(&f.id).size(20))
@@ -155,68 +120,80 @@ impl App {
                 .push(row![action("Apply", Msg::Apply), action("Cancel", Msg::Cancel)].spacing(8))
         } else if self.welcome {
             let mut welcome = column![
-                text("Graph workbench").size(42),
-                action("Open graph or workspace…", Msg::File(Op::Open)),
-                action("New graph", Msg::File(Op::New)),
+                scene::emblem(64.),
+                heading("Open a graph", 34),
+                text("Explore a graph document, workspace or local database.").size(16),
+                row![
+                    action("Open…", Msg::File(Op::Open)).style(style::selected),
+                    action("New graph", Msg::File(Op::New))
+                ]
+                .spacing(8),
                 action("Explore commerce architecture", Msg::File(Op::Demo))
             ]
-            .spacing(16);
-            #[cfg(feature = "database")]
-            {
-                welcome = welcome
-                    .push(action("Create Grafeo database…", Msg::File(Op::CreateDb)))
-                    .push(action("Open database writable…", Msg::File(Op::OpenWrite)))
+            .spacing(14);
+            if !self.recent.is_empty() {
+                welcome = welcome.push(section("Recent sources"));
             }
             for path in &self.recent {
-                welcome = welcome.push(action(
-                    path.file_name()
-                        .and_then(|n| n.to_str())
-                        .unwrap_or("Recent source"),
-                    Msg::Recent(path.clone()),
-                ));
+                welcome = welcome.push(
+                    button(
+                        text(
+                            path.file_name()
+                                .unwrap_or_default()
+                                .to_string_lossy()
+                                .into_owned(),
+                        )
+                        .size(14),
+                    )
+                    .style(button::text)
+                    .on_press(Msg::Recent(path.clone())),
+                );
             }
-            shell = shell.push(container(scrollable(welcome)).center(Fill))
+            shell = shell.push(
+                container(
+                    container(scrollable(welcome))
+                        .max_width(580)
+                        .padding(32)
+                        .style(style::surface),
+                )
+                .center(Fill),
+            );
         } else {
-            let db = self.database();
-            let editable = self.writable();
-            let mut bar = row![
-                action("New", Msg::File(Op::New)),
-                action("Open…", Msg::File(Op::Open))
-            ]
-            .spacing(5);
-            #[cfg(feature = "database")]
-            if db {
-                bar = bar.push(action("Refresh", Msg::Refresh));
-            }
-            if !db {
-                bar = bar
-                    .push(action("Save", Msg::Save))
-                    .push(action("Save as…", Msg::File(Op::SaveAs)))
-                    .push(action("Undo", Msg::History(false)))
-                    .push(action("Redo", Msg::History(true)))
-            }
-            if editable {
-                bar = bar
-                    .push(action("+ Node", Msg::NewNode))
-                    .push(action("+ Edge", Msg::NewEdge))
-            }
-            bar = bar.push(Space::new().width(Fill));
-            for (label, mode) in [
+            let current = &self.views[self.active];
+            let mut modes = row![].spacing(3);
+            for (name, mode) in [
                 ("2D", Mode::Plan),
                 ("3D", Mode::Spatial),
                 ("Data", Mode::Data),
             ] {
-                bar = bar.push(action(label, Msg::Mode(mode.clone())).style(
-                    if self.views[self.active].mode == mode {
-                        button::primary
+                modes = modes.push(action(name, Msg::Mode(mode.clone())).style(
+                    if current.mode == mode {
+                        style::selected
                     } else {
-                        button::secondary
+                        button::text
                     },
-                ))
+                ));
             }
+            let source = if self.database() {
+                "Grafeo database"
+            } else {
+                "Graph document"
+            };
+            let title = self.name();
             shell = shell.push(
-                bar.push(action("Panels", Msg::Panels))
-                    .push(action("Settings", Msg::Settings)),
+                container(
+                    row![
+                        scene::emblem(40.),
+                        column![heading(title, 22), text(source).size(12)].spacing(1),
+                        Space::new().width(Fill),
+                        container(modes).padding(3).style(style::elevated)
+                    ]
+                    .align_y(iced::Center)
+                    .spacing(12),
+                )
+                .padding([8, 14])
+                .width(Fill)
+                .style(style::surface),
             );
             if self.settings {
                 shell = shell.push(
@@ -243,56 +220,149 @@ impl App {
                     .spacing(8),
                 );
             }
-            let current = &self.views[self.active];
-            let mut left = column![
-                section("EXPLORER"),
-                text_input("Search ID, name or label", &current.search).on_input(Msg::Search)
+
+            let mut body = row![].spacing(7).height(Fill);
+            if self.panels {
+                body = body.push(
+                    container(self.explorer())
+                        .style(style::surface)
+                        .padding(11)
+                        .width(u32::from(self.left_width))
+                        .height(Fill),
+                );
+            }
+            let mut main = column![self.canvas_pane()]
+                .spacing(6)
+                .width(Fill)
+                .height(Fill);
+            if self.database() {
+                main = main.push(self.console_pane());
+            }
+            if !self.result.is_empty() && (!self.database() || self.console) {
+                let mut result = column![
+                    scrollable(text(&self.result).size(12).font(Font::MONOSPACE)).height(72)
+                ]
+                .spacing(4);
+                if self.query_graph.is_some() {
+                    result = result.push(action("Show query entities", Msg::ShowQuery));
+                }
+                main = main.push(
+                    container(result)
+                        .padding(8)
+                        .style(style::surface)
+                        .width(Fill),
+                );
+            }
+            body = body.push(main);
+            if self.inspector {
+                body = body.push(
+                    container(scrollable(self.inspector_pane()))
+                        .style(style::surface)
+                        .padding(12)
+                        .width(u32::from(self.right_width))
+                        .height(Fill),
+                );
+            }
+            shell = shell.push(body);
+            let access = if self.stale {
+                "Refresh required"
+            } else if self.writable() {
+                "Writable"
+            } else {
+                "Read-only"
+            };
+            let scope = if self.database() {
+                self.scope
+            } else {
+                "document"
+            };
+            let mut status = row![
+                dot(if self.stale {
+                    iced::color!(0xf1b47a)
+                } else {
+                    iced::color!(0x84cfb4)
+                }),
+                text(format!("{source} · {access}")).size(12),
+                Space::new().width(Fill),
+                text(format!(
+                    "{} / {} nodes · {} / {} edges in {scope}",
+                    self.visible.nodes.len(),
+                    self.doc.graph().nodes.len(),
+                    self.visible.edges.len(),
+                    self.doc.graph().edges.len()
+                ))
+                .size(12)
+            ]
+            .spacing(7)
+            .align_y(iced::Center);
+            if self.import_cancel.is_some() {
+                status = status.push(action("Cancel import", Msg::Stop));
+            }
+            shell = shell.push(status);
+        }
+        if self.status != "Ready" {
+            shell = shell.push(text(&self.status).size(12));
+        }
+        if let Some((prompt, pending)) = &self.pending {
+            let closing = matches!(pending, Pending::Close(_));
+            let mut choices = row![
+                action("Cancel", Msg::Cancel),
+                action(
+                    if closing {
+                        "Discard and close"
+                    } else {
+                        "Confirm"
+                    },
+                    Msg::Confirm
+                )
             ]
             .spacing(7);
-            let mut list = Column::new().spacing(2);
-            for n in self.visible.nodes.iter().take(200) {
-                list = list.push(
-                    button(text(n.caption()).size(14))
-                        .style(button::text)
-                        .on_press(Msg::Pick(false, n.id.clone())),
-                )
+            if closing {
+                choices =
+                    choices.push(action("Save changes…", Msg::ConfirmSave).style(style::selected));
             }
-            let mut filter = Column::new().spacing(2);
-            let labels = &self.label_counts;
-            let kinds = &self.type_counts;
-            for (l, count) in labels {
-                let l = l.to_owned();
-                filter = filter.push(
-                    checkbox(!current.hidden_labels.contains(&l))
-                        .label(format!("{l}  {count}"))
-                        .on_toggle(move |_| Msg::Filter(false, l.clone())),
-                )
-            }
-            for (t, count) in kinds {
-                let t = t.to_owned();
-                filter = filter.push(
-                    checkbox(!current.hidden_types.contains(&t))
-                        .label(format!(
-                            "{}  {count}",
-                            if t.is_empty() { "Untyped" } else { &t }
-                        ))
-                        .on_toggle(move |_| Msg::Filter(true, t.clone())),
-                )
-            }
-            left = left
-                .push(section("LABELS & RELATIONSHIPS"))
-                .push(scrollable(filter).height(90));
-            left = left
-                .push(scrollable(list).height(Length::FillPortion(2)))
-                .push(section("SAVED VIEWS"));
-            let mut views = Column::new();
-            for (i, v) in self.views.iter().enumerate() {
-                views = views.push(action(&v.name, Msg::SwitchView(i)))
-            }
-            left = left
-                .push(scrollable(views).height(80))
+            let dialog = container(
+                column![
+                    heading(
+                        if closing {
+                            "Unsaved changes"
+                        } else {
+                            "Confirm action"
+                        },
+                        22
+                    ),
+                    text(prompt).size(15),
+                    choices
+                ]
+                .spacing(16),
+            )
+            .padding(24)
+            .max_width(490)
+            .style(style::elevated);
+            let shade = container(dialog)
+                .center(Fill)
+                .style(|_| container::Style::default().background(Color::BLACK.scale_alpha(0.58)));
+            iced::widget::stack![shell, iced::widget::opaque(shade)].into()
+        } else {
+            shell.into()
+        }
+    }
+    fn explorer(&self) -> Element<'_, Msg> {
+        let current = &self.views[self.active];
+        let mut col = column![section("Saved views")].spacing(7);
+        for (i, v) in self.views.iter().enumerate() {
+            col = col.push(action(&v.name, Msg::SwitchView(i)).width(Fill).style(
+                if i == self.active {
+                    style::selected
+                } else {
+                    button::text
+                },
+            ));
+        }
+        if self.manage_views {
+            col = col
                 .push(
-                    text_input("New view name", &self.view_name)
+                    text_input("View name", &self.view_name)
                         .on_input(Msg::ViewName)
                         .on_submit(Msg::SaveView),
                 )
@@ -304,254 +374,331 @@ impl App {
                     .spacing(3),
                 )
                 .push(action("Delete view", Msg::DeleteView));
-            left = left
-                .push(action("Save workspace…", Msg::File(Op::Workspace)))
-                .push(action("Export visible subset…", Msg::File(Op::ExportView)));
-            if !db && editable {
-                left = left.push(action("Append document…", Msg::File(Op::Append)));
-            }
-            if !db {
-                left = left
-                    .push(action("Extended GraphML…", Msg::File(Op::Export(false))))
-                    .push(action("Portable GraphML…", Msg::File(Op::Export(true))))
-            }
-            #[cfg(feature = "database")]
-            {
-                if db {
-                    left = left.push(action(
-                        "Export database GraphJSON…",
-                        Msg::File(Op::ExportNative),
-                    ));
-                    left = left.push(action(
-                        "Export database GraphML…",
-                        Msg::File(Op::Export(false)),
-                    ))
-                }
-                if db && editable {
-                    left = left.push(action("Import document…", Msg::File(Op::Import)))
-                } else {
-                    left = left
-                        .push(action("Create database…", Msg::File(Op::CreateDb)))
-                        .push(action("Open writable…", Msg::File(Op::OpenWrite)))
-                }
-            }
-            let mut center = column![
-                row![
-                    action("Fit", Msg::Fit),
-                    action("Focus", Msg::Focus),
-                    action("−", Msg::Zoom(0.8, [0.; 2])),
-                    action("+", Msg::Zoom(1.25, [0.; 2])),
-                    action("Reset", Msg::ResetCamera),
-                    action("Circular", Msg::Circular),
-                    action(
-                        if self.cancel.is_some() {
-                            "Cancel layout"
-                        } else {
-                            "Force layout"
-                        },
-                        if self.cancel.is_some() {
-                            Msg::Stop
-                        } else {
-                            Msg::Force
-                        }
-                    )
-                ]
-                .spacing(4)
-            ]
-            .spacing(6)
-            .width(Fill);
-            if current.mode == Mode::Data {
-                center = center.push(
+        }
+        col = col.push(section("Node labels"));
+        for (label, count) in &self.label_counts {
+            let active = !current.hidden_labels.contains(label);
+            col = col.push(
+                button(
                     row![
-                        action("Previous", Msg::DataPage(-1)),
-                        text(format!(
-                            "Page {} · {} rows",
-                            self.data_page + 1,
-                            self.page_size
-                        )),
-                        iced::widget::slider(25..=500, self.page_size, Msg::PageSize)
-                            .step(25u16)
-                            .width(90),
-                        action("Next", Msg::DataPage(1))
+                        dot(scene::label_color(Some(label))),
+                        text(label).size(13),
+                        Space::new().width(Fill),
+                        text(if active {
+                            count.to_string()
+                        } else {
+                            "Hidden".into()
+                        })
+                        .size(12)
                     ]
-                    .spacing(8),
-                );
-                let mut rows = column![section("NODES   /   LABELS   /   ID")].spacing(2);
-                for n in self
-                    .visible
-                    .nodes
-                    .iter()
-                    .skip(usize::from(self.page_size) * self.data_page)
-                    .take(self.page_size.into())
-                {
-                    rows = rows.push(
-                        button(
-                            text(format!(
-                                "{}     {}     {}",
-                                n.caption(),
-                                n.labels.join(", "),
-                                n.id
-                            ))
-                            .size(14),
-                        )
-                        .on_press(Msg::Pick(false, n.id.clone()))
-                        .style(button::text),
+                    .spacing(7)
+                    .align_y(iced::Center),
+                )
+                .padding([4, 6])
+                .width(Fill)
+                .style(button::text)
+                .on_press(Msg::Filter(false, label.clone())),
+            );
+        }
+        col = col.push(section("Relationship types"));
+        for (kind, count) in &self.type_counts {
+            col = col.push(
+                checkbox(!current.hidden_types.contains(kind))
+                    .label(format!(
+                        "{}  {count}",
+                        if kind.is_empty() { "Untyped" } else { kind }
+                    ))
+                    .size(13)
+                    .text_size(12)
+                    .on_toggle(move |_| Msg::Filter(true, kind.clone())),
+            );
+        }
+        let mut items = column![].spacing(1);
+        for n in self.visible.nodes.iter().take(200) {
+            items = items.push(
+                button(text(n.caption()).size(13))
+                    .width(Fill)
+                    .style(button::text)
+                    .on_press(Msg::FocusNode(n.id.clone())),
+            );
+        }
+        column![
+            heading("Explorer", 17),
+            text_input("Find a node…", &current.search)
+                .id("explorer-search")
+                .on_input(Msg::Search)
+                .size(13),
+            scrollable(
+                container(col.push(section("Nodes")).push(items))
+                    .padding(iced::Padding::ZERO.right(11))
+            )
+            .height(Fill)
+        ]
+        .spacing(9)
+        .into()
+    }
+    fn canvas_pane(&self) -> Element<'_, Msg> {
+        let current = &self.views[self.active];
+        let mut center = column![
+            row![
+                heading(current.name.clone(), 16),
+                Space::new().width(Fill),
+                text(format!(
+                    "{} nodes · {} edges",
+                    self.visible.nodes.len(),
+                    self.visible.edges.len()
+                ))
+                .size(12)
+            ]
+            .align_y(iced::Center)
+        ]
+        .spacing(7)
+        .height(Fill);
+        if current.mode == Mode::Data {
+            center = center.push(
+                row![
+                    action("Previous", Msg::DataPage(-1)),
+                    text(format!(
+                        "Page {} · {} rows",
+                        self.data_page + 1,
+                        self.page_size
+                    )),
+                    iced::widget::slider(25..=500, self.page_size, Msg::PageSize)
+                        .step(25u16)
+                        .width(90),
+                    action("Next", Msg::DataPage(1))
+                ]
+                .spacing(8),
+            );
+            let mut rows = column![section("NODES   /   LABELS   /   ID")].spacing(2);
+            for n in self
+                .visible
+                .nodes
+                .iter()
+                .skip(usize::from(self.page_size) * self.data_page)
+                .take(self.page_size.into())
+            {
+                rows = rows.push(
+                    button(
+                        text(format!(
+                            "{}     {}     {}",
+                            n.caption(),
+                            n.labels.join(", "),
+                            n.id
+                        ))
+                        .size(14),
                     )
+                    .on_press(Msg::Pick(false, n.id.clone()))
+                    .style(button::text),
+                )
+            }
+            rows = rows.push(section("RELATIONSHIPS   /   ENDPOINTS"));
+            for e in self
+                .visible
+                .edges
+                .iter()
+                .skip(usize::from(self.page_size) * self.data_page)
+                .take(self.page_size.into())
+            {
+                rows = rows.push(
+                    button(
+                        text(format!(
+                            "{}   {} {} {}   {}",
+                            e.relationship.as_deref().unwrap_or("(untyped)"),
+                            e.source,
+                            if e.directed { "→" } else { "—" },
+                            e.target,
+                            e.id
+                        ))
+                        .size(14),
+                    )
+                    .on_press(Msg::Pick(true, e.id.clone()))
+                    .style(button::text),
+                )
+            }
+            center = center.push(scrollable(rows).height(Fill))
+        } else {
+            center = center.push(
+                canvas(scene::Scene {
+                    graph: &self.visible,
+                    view: self.camera(),
+                    spatial: current.mode == Mode::Spatial,
+                    selected: self.selected.as_ref(),
+                    multi: &self.multi,
+                    path: &self.highlight,
+                    path_nodes: &self.path_nodes,
+                    metrics: &self.overlay,
+                    component_style: self.component_style,
+                    light: self.light,
+                    labels: !current.hide_labels,
+                    edges: !current.hide_edges,
+                })
+                .width(Fill)
+                .height(Fill),
+            )
+        }
+
+        let layout = if self.cancel.is_some() {
+            action("Stop layout", Msg::Stop)
+        } else {
+            action("Force layout", Msg::Force)
+        };
+        center = center.push(
+            row![
+                action("Fit", Msg::Fit),
+                action("Focus", Msg::Focus),
+                layout,
+                Space::new().width(Fill),
+                action("−", Msg::Zoom(0.8, [0.; 2])),
+                action("+", Msg::Zoom(1.25, [0.; 2]))
+            ]
+            .spacing(3)
+            .align_y(iced::Center),
+        );
+        container(center)
+            .style(style::surface)
+            .padding(8)
+            .height(Fill)
+            .width(Fill)
+            .into()
+    }
+    fn inspector_pane(&self) -> Element<'_, Msg> {
+        let mut col = column![heading("Inspector", 17)].spacing(8);
+        if !self.multi.is_empty() {
+            col = col
+                .push(section("Selected nodes"))
+                .push(text(self.multi.len()));
+            if self.writable() && !self.database() {
+                col = col.push(action("Delete selection…", Msg::Delete));
+            }
+        } else if let Some((edge, id)) = &self.selected {
+            let graph = self.doc.graph();
+            let (name, kind, properties) =
+                if *edge && let Some(e) = graph.edges.iter().find(|e| &e.id == id) {
+                    (
+                        e.relationship.as_deref().unwrap_or("Relationship"),
+                        "Relationship".to_string(),
+                        Some(&e.properties),
+                    )
+                } else if !edge && let Some(n) = graph.node(id) {
+                    (n.caption(), n.labels.join(" · "), Some(&n.properties))
+                } else {
+                    ("Selection", String::new(), None)
+                };
+            col = col
+                .push(heading(name, 21))
+                .push(
+                    row![
+                        dot(scene::label_color(kind.split(" · ").next())),
+                        text(kind).size(12)
+                    ]
+                    .spacing(6)
+                    .align_y(iced::Center),
+                )
+                .push(text(id).font(Font::MONOSPACE).size(11));
+            if let Some(p) = properties {
+                col = col.push(section("Properties"));
+                for (key, v) in p {
+                    let tagged = serde_json::to_value(v).unwrap_or_default();
+                    let val = &tagged["value"];
+                    let repr = val
+                        .as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| val.to_string());
+                    col = col.push(
+                        row![
+                            column![
+                                text(key.as_str()).size(13),
+                                text(tagged["type"].as_str().unwrap_or("").to_owned()).size(10)
+                            ]
+                            .width(iced::Length::FillPortion(4)),
+                            text(repr.chars().take(400).collect::<String>())
+                                .size(14)
+                                .width(iced::Length::FillPortion(5))
+                                .align_x(iced::Right)
+                        ]
+                        .align_y(iced::Center)
+                        .spacing(5),
+                    );
                 }
-                rows = rows.push(section("RELATIONSHIPS   /   ENDPOINTS"));
+            }
+            if !self.unsupported.is_empty() {
+                col = col.push(text(&self.unsupported).size(12));
+            }
+            if self.writable() {
+                col = col.push(
+                    row![action("Edit…", Msg::Edit), action("Delete…", Msg::Delete)].spacing(6),
+                );
+            }
+            if *edge {
+                if let Some(e) = graph.edges.iter().find(|e| &e.id == id) {
+                    for (role, key) in [("From", &e.source), ("To", &e.target)] {
+                        col = col.push(
+                            button(
+                                text(format!(
+                                    "{role} · {}",
+                                    graph.node(key).map(|n| n.caption()).unwrap_or(key)
+                                ))
+                                .size(13),
+                            )
+                            .on_press(Msg::Pick(false, key.clone()))
+                            .style(button::text),
+                        );
+                    }
+                }
+            } else {
+                col = col.push(section("Relationships in view"));
                 for e in self
                     .visible
                     .edges
                     .iter()
-                    .skip(usize::from(self.page_size) * self.data_page)
-                    .take(self.page_size.into())
+                    .filter(|e| e.source == *id || e.target == *id)
                 {
-                    rows = rows.push(
+                    let (arrow, other) = if e.source == *id {
+                        ("→", &e.target)
+                    } else {
+                        ("←", &e.source)
+                    };
+                    col = col.push(
                         button(
                             text(format!(
-                                "{}   {} {} {}   {}",
-                                e.relationship.as_deref().unwrap_or("(untyped)"),
-                                e.source,
-                                if e.directed { "→" } else { "—" },
-                                e.target,
-                                e.id
+                                "{} {} {}",
+                                e.relationship.as_deref().unwrap_or("Edge"),
+                                if e.directed { arrow } else { "—" },
+                                graph.node(other).map(|n| n.caption()).unwrap_or(other)
                             ))
-                            .size(14),
+                            .size(12),
                         )
-                        .on_press(Msg::Pick(true, e.id.clone()))
-                        .style(button::text),
-                    )
+                        .style(button::text)
+                        .on_press(Msg::Pick(true, e.id.clone())),
+                    );
                 }
-                center = center.push(scrollable(rows).height(Fill))
-            } else {
-                center = center.push(
-                    canvas(scene::Scene {
-                        graph: &self.visible,
-                        view: self.camera(),
-                        spatial: current.mode == Mode::Spatial,
-                        selected: self.selected.as_ref(),
-                        multi: &self.multi,
-                        path: &self.highlight,
-                        path_nodes: &self.path_nodes,
-                        metrics: &self.overlay,
-                        component_style: self.component_style,
-                        light: self.light,
-                        labels: !current.hide_labels,
-                        edges: !current.hide_edges,
-                    })
-                    .width(Fill)
-                    .height(Fill),
-                )
+                col = col
+                    .push(action("Show neighborhood", Msg::Neighborhood))
+                    .push(action(
+                        if self.camera().pins.contains(id) {
+                            "Unpin node"
+                        } else {
+                            "Pin node"
+                        },
+                        Msg::Pin,
+                    ));
             }
-            let mut right = column![section("INSPECTOR")].spacing(7);
-            if !self.multi.is_empty() {
-                right = right.push(text(format!("{} nodes selected", self.multi.len())));
-                if !db && editable {
-                    right = right.push(action("Delete selection", Msg::Delete))
-                }
-            } else if let Some((edge, id)) = &self.selected {
-                right = right.push(text(id).size(16));
-                let mut info = String::new();
-                if *edge {
-                    if let Some(e) = self.doc.graph().edges.iter().find(|e| &e.id == id) {
-                        info = format!(
-                            "{}\n{} {} {}\n{}",
-                            e.relationship.as_deref().unwrap_or("Untyped"),
-                            e.source,
-                            if e.directed { "→" } else { "—" },
-                            e.target,
-                            serde_json::to_string_pretty(&e.properties).unwrap_or_default()
-                        )
-                    }
-                } else if let Some(n) = self.doc.graph().node(id) {
-                    info = format!(
-                        "{}\n{}\n{}",
-                        n.caption(),
-                        n.labels.join(" · "),
-                        serde_json::to_string_pretty(&n.properties).unwrap_or_default()
-                    )
-                }
-                if !self.unsupported.is_empty() {
-                    info.push('\n');
-                    info.push_str(&self.unsupported)
-                }
-                right = right.push(scrollable(text(info).size(13)).height(130));
-                if editable {
-                    right = right.push(
-                        row![action("Edit", Msg::Edit), action("Delete", Msg::Delete)].spacing(4),
-                    )
-                }
-                if !edge {
-                    right = right
-                        .push(action(
-                            if self.camera().pins.contains(id) {
-                                "Unpin node"
-                            } else {
-                                "Pin node"
-                            },
-                            Msg::Pin,
-                        ))
-                        .push(action("Show neighborhood", Msg::Neighborhood))
-                }
-                if !edge {
-                    for e in self
-                        .visible
-                        .edges
-                        .iter()
-                        .filter(|e| e.source == *id || e.target == *id)
-                        .take(4)
-                    {
-                        right = right.push(
-                            button(
-                                text(format!(
-                                    "{}  {}",
-                                    e.relationship.as_deref().unwrap_or("Edge"),
-                                    e.id
-                                ))
-                                .size(12),
-                            )
-                            .on_press(Msg::Pick(true, e.id.clone()))
-                            .style(button::text),
-                        )
-                    }
-                }
-            } else {
-                right = right.push(text("Select a node or relationship.").size(14))
-            }
-            right = right
-                .push(
-                    row![
-                        action(
-                            if current.hide_labels {
-                                "Show labels"
-                            } else {
-                                "Hide labels"
-                            },
-                            Msg::Labels
-                        ),
-                        action(
-                            if current.hide_edges {
-                                "Show edges"
-                            } else {
-                                "Hide edges"
-                            },
-                            Msg::Edges
-                        )
-                    ]
-                    .spacing(4),
-                )
-                .push(action("Select all visible", Msg::SelectAll))
-                .push(text(format!("Layout iterations · {}", self.iterations)).size(12))
-                .push(iced::widget::slider(10..=1000, self.iterations, Msg::Iteration).step(10u16))
+        } else {
+            col = col.push(text("Select a node or relationship.").size(14));
+        }
+        if self.analysis_tools {
+            col = col
+                .push(section("Layout and analysis"))
+                .push(text(format!("Iterations · {}", self.iterations)).size(12))
+                .push(slider(10..=1000, self.iterations, Msg::Iteration).step(10u16))
                 .push(text(format!("Spacing · {:.1}", self.spacing)).size(12))
-                .push(iced::widget::slider(0.2..=3.0, self.spacing, Msg::Spacing).step(0.1_f32))
-                .push(section("GRAPH ANALYSIS"))
+                .push(slider(0.2..=3.0, self.spacing, Msg::Spacing).step(0.1_f32))
                 .push(action("PageRank & components", Msg::Metrics(false)))
-                .push(action("Analyze whole graph", Msg::Metrics(true)))
-                .push(action("Color weak components", Msg::ComponentStyle))
+                .push(action("Color components", Msg::ComponentStyle))
                 .push(
                     checkbox(self.ignore_direction)
-                        .label("Ignore direction for path")
+                        .label("Ignore direction")
                         .on_toggle(Msg::IgnoreDirection),
                 )
                 .push(text_input("Weight property", &self.weight_key).on_input(Msg::WeightKey))
@@ -562,76 +709,77 @@ impl App {
                         action("Weighted", Msg::PathEnd(true))
                     ]
                     .spacing(4),
-                )
-                .push(action("Clear results & filters", Msg::Clear));
-            if db {
-                right = right.push(action("Query console", Msg::ToggleConsole))
-            } else {
-                right = right.push(text("Queries require a Grafeo source.").size(12))
-            }
-            let mut body = row![].spacing(10).height(Fill);
-            if self.panels {
-                body = body.push(left.width(u32::from(self.left_width)))
-            }
-            body = body.push(center);
-            if self.panels {
-                body = body.push(
-                    scrollable(right.width(u32::from(self.right_width - 10)))
-                        .width(u32::from(self.right_width)),
-                )
-            }
-            shell = shell.push(body);
-            if db && self.console {
-                shell = shell
-                    .push(
-                        row![
-                            iced::widget::text_editor(&self.query)
-                                .height(70)
-                                .on_action(Msg::Query),
-                            action("Run GQL", Msg::Run(false)),
-                            action("Run Cypher", Msg::Run(true))
-                        ]
-                        .spacing(6),
-                    )
-                    .push(text_input("Typed JSON parameters", &self.params).on_input(Msg::Params))
-            }
-            if db && self.console {
-                let mut actions = row![
-                    action("Clear query", Msg::QueryText(String::new())),
-                    action("Copy results", Msg::CopyResults)
-                ]
-                .spacing(4);
-                if self.history.len() > 1 {
-                    actions = actions.push(action(
-                        "Previous query",
-                        Msg::QueryText(self.history[self.history.len() - 2].clone()),
-                    ))
-                }
-                if self.busy {
-                    actions = actions.push(action("Discard result", Msg::DiscardResult))
-                }
-                shell = shell.push(actions)
-            }
-            if self.visible.nodes.len() >= 250 {
-                shell=shell.push(text("Dense view · simplified edges and node glyphs; above 6,000 relationships a deterministic sample is drawn. Select one in Data for its direction").size(12))
-            }
-            if self.import_cancel.is_some() {
-                shell = shell.push(action("Cancel import", Msg::Stop))
-            }
-            if self.result_table.is_some() {
-                shell = shell.push(action(
-                    "Export results or report as JSON…",
-                    Msg::File(Op::ExportResult),
+                );
+        }
+        col.into()
+    }
+    fn console_pane(&self) -> Element<'_, Msg> {
+        let mut head = row![
+            action(
+                if self.console {
+                    "▾  Query console"
+                } else {
+                    "▸  Query console"
+                },
+                Msg::ToggleConsole
+            )
+            .style(button::text),
+            Space::new().width(Fill)
+        ]
+        .align_y(iced::Center)
+        .spacing(4);
+        if self.console {
+            head = head
+                .push(action("Run GQL", Msg::Run(false)).style(style::run))
+                .push(action("Run Cypher", Msg::Run(true)).style(style::run));
+        }
+        let mut col = column![head].spacing(5);
+        if self.console {
+            let mut actions = row![
+                action("Clear", Msg::QueryText(String::new())),
+                action("Copy results", Msg::CopyResults)
+            ]
+            .spacing(4);
+            if self.history.len() > 1 {
+                actions = actions.push(action(
+                    "Previous query",
+                    Msg::QueryText(self.history[self.history.len() - 2].clone()),
                 ));
             }
-            if self.query_graph.is_some() {
-                shell = shell.push(action("Show query entities", Msg::ShowQuery))
+            if self.busy {
+                actions = actions.push(action("Discard result", Msg::DiscardResult));
             }
-            if !self.result.is_empty() {
-                shell = shell.push(scrollable(text(&self.result).size(14)).height(95))
-            }
-            shell=shell.push(text(format!("{}   •   {:?}   •   {} / {} nodes   •   {} / {} edges   •   revision {}   •   Software renderer",if db{format!("Grafeo · {} · {}",if self.stale{"stale, refresh required"}else if editable{"writable"}else{"read-only"},self.scope)}else{format!("Document · {}",if editable{"writable"}else{"read-only"})},current.mode,self.visible.nodes.len(),self.doc.graph().nodes.len(),self.visible.edges.len(),self.doc.graph().edges.len(),self.doc.revision)).size(13))
+            col = col
+                .push(
+                    iced::widget::text_editor(&self.query)
+                        .height(67)
+                        .font(Font::MONOSPACE)
+                        .size(13)
+                        .on_action(Msg::Query)
+                        .key_binding(|key| {
+                            use iced::widget::text_editor::{Binding, Status};
+                            if matches!(key.status, Status::Focused { .. })
+                                && key.modifiers.command()
+                                && key.key
+                                    == iced::keyboard::Key::Named(iced::keyboard::key::Named::Enter)
+                            {
+                                Some(Binding::Custom(Msg::Run(false)))
+                            } else {
+                                Binding::from_key_press(key)
+                            }
+                        }),
+                )
+                .push(
+                    text_input("Typed parameters", &self.params)
+                        .size(12)
+                        .on_input(Msg::Params),
+                )
+                .push(actions);
         }
-        shell.push(text(&self.status).size(14)).into()
+        container(col)
+            .padding(8)
+            .width(Fill)
+            .style(style::surface)
+            .into()
     }
 }

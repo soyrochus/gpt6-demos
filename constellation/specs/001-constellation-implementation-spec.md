@@ -409,48 +409,32 @@ For Grafeo import, initial compatibility rules: only directed edges with explici
 
 ## 9. Desktop UX and visual design
 
-Aim for a restrained professional native application, not a terminal wrapped in a GUI. Use Iced's native widgets and a consistent set of typography, spacing and colors. Default dark theme suitable for graph exploration; light theme available with equivalent contrast. Use bundled or OS fonts with correct redistribution rights; no remote font loading. Use vector icons or text rather than Unicode emoji. Provide clear keyboard focus, readable labels, accessible contrast, logical tab traversal and non-color-only differentiation for direction, selection and errors. Do not claim screen-reader compliance without platform testing; document known Iced accessibility limitations.
+The [interactive workbench mockup](constellation-workbench.html) is the visual and interaction reference. Its graph and table are example data. Production commands operate on the active source through the existing document and Grafeo adapters.
 
-### 9.1 Main window wireframe
+### 9.1 Main window and document lifecycle
 
-```text
-┌───────────────────────────────────────────────────────────────────────────────┐
-│ Constellation    architecture.graphjson *      File  Edit  View  Graph  Help │
-├───────────────────────────────────────────────────────────────────────────────┤
-│ Open  Save | + Node  + Edge  Delete | 2D  3D  Data | Layout ▾  Fit  Search    │
-├────────────────────┬───────────────────────────────────┬─────────────────────┤
-│ EXPLORER           │ View: Architecture overview  ▾  │ INSPECTOR           │
-│ Source: GraphJSON  │                                   │ Order               │
-│ 128 nodes / 246 e  │        ● Payment                  │ ID: order            │
-│                    │      ↗                            │ Labels: Aggregate   │
-│ Labels             │   ● Order ───→ ● Order API        │         Entity      │
-│  ■ Domain      12  │       ╲                           │ Properties          │
-│  ■ Service     32  │        ● OrderCreated            │ name      String    │
-│  ■ Entity      58  │                                   │ priority  Integer   │
-│                    │                                   │ + Add property      │
-│ Relationship types │                                   │                     │
-│  USES          34  │                                   │ Relationships (6)   │
-│  EMITS         26  │                                   │  USES → Payment     │
-│                    │                                   │                     │
-│ Saved views        ├───────────────────────────────────┤                     │
-│  Overview          │ Query / Results / Activity        │                     │
-│  Dependencies      │ MATCH (n) RETURN n LIMIT 100       │                     │
-│                    │ [Run]  Results: table | graph     │                     │
-├────────────────────┴───────────────────────────────────┴─────────────────────┤
-│ File • 128/128 nodes • 246/246 edges    2D • Software renderer    Ready       │
-└───────────────────────────────────────────────────────────────────────────────┘
-```
+Use a native single-document interface. Each top-level window owns a source, selection, undo history, saved views, camera, query editor, results and pending operations. New Window opens Welcome. Open uses an empty window when available for that operation and opens a new window when invoked from a populated document. Selecting an already open source brings its window forward. New Graph creates an editable untitled document. Opening another graph preserves unsaved work in the original window. Close applies the dirty-document and workspace checks to the selected window. Route asynchronous results, native dialogs, keyboard events and close requests to their originating window.
 
-Resizable panels (Iced pane_grid or equivalent), central canvas minimum usable width, hideable explorer/inspector/bottom pane. Target 1440×900, usable at 1024×768; at smaller sizes collapse side panels via controls instead of overlapping. Top toolbar remains visible. Query pane appears when a query-capable source is open; file-only mode shows a clear unavailable explanation. Source tab MVP: one open graph at a time; saved views are not multiple source tabs. Opening another source triggers dirty checks. No multiwindow synchronization required. App state should not be serialized as Iced widget internals.
+| Region | Contents |
+|---|---|
+| Application menu | File, Edit, View, Workspace, Tools, Window and Help. Linux and Windows show an in-window menu bar. macOS uses the system menu for the focused document. Window lists the open documents. |
+| Document header | Source name, source kind and grouped 2D, 3D and Data selectors with a visible active state. |
+| Explorer | Saved views, label and relationship filters, and searchable entities. Filter swatches use the canvas colors. |
+| Canvas | The largest surface. Show the active view, visible scope, frame/fit controls, and directional edges. Use soft highlights on nodes and a distinct ring for selection. Dense scenes keep the bounded renderer. |
+| Inspector | Selection caption, labels, ID, typed property rows and incident relationships with direction and endpoint names. |
+| Console | A collapsible center-column dock below the canvas for database sessions. It contains query text, dialect execution, parameters and results. |
+| Status | Source access, operation feedback and visible graph counts. Qualify database counts by the projection scope. |
 
-### 9.2 Menu and keyboard contract
+Use Material-inspired tonal surfaces, rounded controls, charcoal panels, a violet selection accent, mint query actions and distinct node-label colors. Provide a light appearance and visible keyboard focus. Preserve space for the canvas at 1024 × 768. Side panels and the console can be collapsed independently. Keep labels or shapes alongside semantic colors. Maintain the native software renderer and local fonts.
+
+### 9.2 Menu, keyboard and file selection
 
 | Action | Shortcut (Cmd on macOS, Ctrl elsewhere) |
 |---|---|
-| New graph | Cmd/Ctrl+N |
-| Open | Cmd/Ctrl+O |
-| Save | Cmd/Ctrl+S |
-| Save As | Cmd/Ctrl+Shift+S |
+| New graph / new window | Cmd/Ctrl+N / Cmd/Ctrl+Shift+N |
+| Open graph, workspace or database | Cmd/Ctrl+O |
+| Close current window | Cmd/Ctrl+W |
+| Save / Save As | Cmd/Ctrl+S / Cmd/Ctrl+Shift+S |
 | Undo / redo | Cmd/Ctrl+Z / Cmd/Ctrl+Shift+Z |
 | Search | Cmd/Ctrl+F |
 | Fit graph | F (canvas focused) |
@@ -459,7 +443,7 @@ Resizable panels (Iced pane_grid or equivalent), central canvas minimum usable w
 | Run query | Cmd/Ctrl+Enter (query focused) |
 | Select all visible | Cmd/Ctrl+A (canvas focused) |
 
-Respect native text editing shortcuts and IME. Global shortcuts must not fire canvas editing while typing in text inputs. On macOS use the native menu where feasible; equivalent in-window actions are acceptable. Always supply visible controls for every keyboard-only operation.
+Open, Save As, workspace save, append, native database create/open/import and exports launch an operating-system file chooser directly, parented to the invoking window. Use operation-specific titles, file filters and suggested output names. Cancel returns to the same view, selection and draft. The chooser handles path entry and browsing. After selection, apply the existing conversion preflight, source fingerprint and overwrite rules. Keep native file selection separate from editing a node or confirming a database mutation. Respect native text editing and IME.
 
 ### 9.3 Source explorer
 
@@ -843,6 +827,7 @@ Every requirement has a reproducible test or manual verification. Use unit tests
 | C30 | Worker correctness | UI remains interactive during slow operations; late job discarded on session/revision change, postcommit refresh error reported |
 | C31 | CLI | Validate/convert run without GUI, exit codes and overwrite protection correct |
 | C32 | Demo | Full §20.3 script executes against actual files and Grafeo on primary platform |
+| C33 | Document windows and file dialogs | Open two sources, focus each through Window, verify independent selections/history, cancel a chooser on a dirty document, close one window, and verify the other remains operable. On each desktop platform check menu placement and chooser parenting. |
 
 C24 is critical: use a dedicated test subprocess whose successful commit is signaled via pipe/file and then terminate without normal DB destructor, not a clean exit that checkpoints on drop. Test isolated temp directory; don't kill arbitrary external process. Verify with a second process and record actual WAL recovery. For read-only test compare file and relevant sidecars before/after, accounting for documented transient spill outside database directory; prove mutations fail using real engine. If a capability is unavailable, document unmet acceptance rather than skip or replace with stub.
 
@@ -863,7 +848,7 @@ All timings are targets, not measured claims. Establish reproducible baseline: r
 | Idle | No continuous animation or busy polling |
 | Memory | File-only idle RSS target <=150 MiB; 1,000/4,000 view <=300 MiB; Grafeo measured separately with declared engine limit |
 
-If targets fail, profile before adding architecture. Optimize scene allocations, cache, labels, culling, layout worker and dependency features. Publish measured values and failures. Primary functional tests C01–C32 are release gates; performance misses are visible limitations and require maintainer approval for release, not fabricated passes. These targets do not apply to a possible Unkernel deployment, which needs separate measurement.
+If targets fail, profile before adding architecture. Optimize scene allocations, cache, labels, culling, layout worker and dependency features. Publish measured values and failures. Primary functional tests C01–C33 are release gates; performance misses are visible limitations and require maintainer approval for release, not fabricated passes. These targets do not apply to a possible Unkernel deployment, which needs separate measurement.
 
 ## 22. Implementation order and gates
 
@@ -891,7 +876,7 @@ Real Grafeo adapter feature, native existing database open/create, read-only pol
 
 ### Gate 5 — Release
 
-Complete demo script, integration test matrix, documented limitations and benchmarks, packaging/build instructions, licenses, accessibility basics, keyboard and window sizing smoke. Regression all tests. Exit: C01–C32 pass for applicable primary target; explicit platform-specific gaps and performance deviations approved. Ship usable binary and source. No placeholder actions in enabled UI. A feature outside completed scope is either absent or visibly disabled with explanation.
+Complete demo script, integration test matrix, documented limitations and benchmarks, packaging/build instructions, licenses, accessibility basics, keyboard and window sizing smoke. Regression all tests. Exit: C01–C33 pass for applicable primary target; explicit platform-specific gaps and performance deviations approved. Ship usable binary and source. No placeholder actions in enabled UI. A feature outside completed scope is either absent or visibly disabled with explanation.
 
 ## 23. Future portability and product evolution
 

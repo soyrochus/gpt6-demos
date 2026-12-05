@@ -9,6 +9,8 @@
 | constellation-grafeo | Embedded engine configuration, native edit transactions, source and result projections, conversion preflight, WAL durability |
 | constellation-desktop | Iced application, source sessions, perspectives, query console, CPU drawing and picking, saved views and headless CLI |
 
+The Iced daemon routes events by native window ID. Each window owns its document controller, camera, history and workers. Open and save panels use a parent window handle and return an OS path to that controller. The same command definitions drive the Linux menu bar and the macOS AppKit menu.
+
 The document store validates the candidate graph before publishing an edit batch and its inverse. Each accepted revision receives a monotonic revision number. History restores the save checkpoint independently of the revision number. Algorithm indexes are built over sorted storage IDs. Spatial layout uses exact repulsion through 500 nodes and a Barnes–Hut tree for larger scenes. A pinned node retains its coordinates in that perspective. Layout and metrics return generation-tagged results. Source changes invalidate outstanding work.
 
 The renderer projects 3D coordinates in software, clips segments to the camera depth range, draws edges, and paints nodes back to front. In dense scenes ordinary geometry shares a CPU image. Above 6,000 relationships a deterministic drawing sample preserves highlighted edges. Data and analyses still use the full visible scope. Depth intersections are approximate. Position, pin and camera records live in the workspace.

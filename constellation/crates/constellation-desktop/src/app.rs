@@ -6,7 +6,7 @@ use crate::{
 use anyhow::{Context, Result, bail, ensure};
 use constellation_core::{Document, Edge, Edit, Graph, Node, Props, analysis::Network};
 use constellation_formats::{self as fmt, Fingerprint, Format};
-use iced::{Subscription, Task, Theme, window};
+use iced::{Task, Theme, window};
 use std::{
     collections::BTreeSet,
     path::{Path, PathBuf},
@@ -28,8 +28,12 @@ const PROPERTY_TYPES: &[&str] = &[
     "list",
     "map",
 ];
+pub mod desktop;
+mod dialogs;
+mod menus;
 mod preferences;
 mod source;
+mod style;
 mod ui;
 #[derive(Clone, Debug)]
 pub enum Op {
@@ -51,9 +55,17 @@ type JobResult = (String, Graph, Option<Graph>, Option<Arc<serde_json::Value>>);
 #[derive(Clone, Debug)]
 pub enum Msg {
     File(Op),
-    Browse,
-    Path(String),
-    Go,
+    Choose(Op),
+    Selected(Op, PathBuf),
+    NewWindow,
+    FocusWindow(window::Id),
+    CloseCurrent,
+    SearchFocus,
+    Inspector,
+    AnalysisTools,
+    ManageViews,
+    Help,
+
     Loaded(std::result::Result<Arc<source::Loaded>, String>),
     AppendReady(std::result::Result<Arc<Graph>, String>),
     Save,
@@ -149,6 +161,22 @@ pub enum Msg {
     ShowQuery,
     ToggleConsole,
 }
+impl Msg {
+    fn is_worker_event(&self) -> bool {
+        match self {
+            Msg::Loaded(_)
+            | Msg::AppendReady(_)
+            | Msg::Saved(..)
+            | Msg::Layout(..)
+            | Msg::Frame(_)
+            | Msg::MetricDone(..)
+            | Msg::QueryDone(..) => true,
+            #[cfg(feature = "database")]
+            Msg::ImportChecked(_) | Msg::Edited(..) => true,
+            _ => false,
+        }
+    }
+}
 #[derive(Clone)]
 enum Pending {
     #[cfg(feature = "database")]
@@ -157,7 +185,7 @@ enum Pending {
     DeleteView,
     #[cfg(feature = "database")]
     Import(Arc<Graph>),
-    File(Op),
+    ReopenWritable(PathBuf),
     Close(window::Id),
     Delete,
     Query(bool),
@@ -190,6 +218,7 @@ pub struct App {
     path: Option<PathBuf>,
     fingerprint: Option<Fingerprint>,
     source_id: String,
+    untitled_name: &'static str,
     welcome: bool,
     pub read_only: bool,
     data_page: usize,
@@ -207,9 +236,11 @@ pub struct App {
     selected: Option<(bool, String)>,
     multi: BTreeSet<String>,
     form: Option<Form>,
-    file: Option<Op>,
-    input: String,
-    chosen_path: Option<PathBuf>,
+    inspector: bool,
+    analysis_tools: bool,
+    manage_views: bool,
+    help: bool,
+    closing_after_save: Option<window::Id>,
     pending: Option<(String, Pending)>,
     status: String,
     result: String,
@@ -259,6 +290,7 @@ impl App {
             path: None,
             fingerprint: None,
             source_id: Uuid::new_v4().to_string(),
+            untitled_name: "Untitled graph",
             welcome: !new,
             read_only: false,
             data_page: 0,
@@ -279,9 +311,11 @@ impl App {
             selected: None,
             multi: BTreeSet::new(),
             form: None,
-            file: None,
-            input: String::new(),
-            chosen_path: None,
+            inspector: true,
+            analysis_tools: false,
+            manage_views: false,
+            help: false,
+            closing_after_save: None,
             pending: None,
             status: "Ready".into(),
             result: String::new(),
@@ -350,21 +384,24 @@ impl App {
         format!(
             "{}{} · Constellation",
             self.name(),
-            if self.doc.dirty() { " *" } else { "" }
+            if self.dirty() { " *" } else { "" }
         )
     }
     fn name(&self) -> String {
+        if self.welcome {
+            return "Welcome".into();
+        }
         self.path
             .as_ref()
             .and_then(|p| p.file_name())
             .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or("Untitled graph".into())
+            .unwrap_or_else(|| self.untitled_name.into())
     }
     pub fn theme(&self) -> Theme {
         if self.light {
             Theme::Light
         } else {
-            Theme::Dark
+            style::dark_theme()
         }
     }
     pub fn benchmark(&mut self, spatial: bool) {
@@ -372,40 +409,6 @@ impl App {
         self.views[self.active].mode = if spatial { Mode::Spatial } else { Mode::Plan };
         self.rebuild();
         self.benchmark = Some((None, Vec::with_capacity(311)));
-    }
-    pub fn subscriptions(&self) -> Subscription<Msg> {
-        Subscription::batch([
-            if self.benchmark.is_some() || self.startup.is_some() {
-                window::frames().map(Msg::Frame)
-            } else {
-                Subscription::none()
-            },
-            window::close_requests().map(Msg::Close),
-            iced::event::listen_with(|e, status, _| {
-                use iced::keyboard::{Event::KeyPressed, Key};
-                if let iced::Event::Keyboard(KeyPressed { key, modifiers, .. }) = e {
-                    if key == Key::Named(iced::keyboard::key::Named::Escape) {
-                        return Some(Msg::Cancel);
-                    }
-                    if modifiers.command()
-                        && let Key::Character(c) = key
-                    {
-                        return match c.as_str() {
-                            "o" => Some(Msg::File(Op::Open)),
-                            "n" => Some(Msg::File(Op::New)),
-                            "a" if status == iced::event::Status::Ignored => Some(Msg::SelectAll),
-                            "s" if modifiers.shift() => Some(Msg::File(Op::SaveAs)),
-                            "s" => Some(Msg::Save),
-                            "z" if status == iced::event::Status::Ignored => {
-                                Some(Msg::History(modifiers.shift()))
-                            }
-                            _ => None,
-                        };
-                    }
-                }
-                None
-            }),
-        ])
     }
     fn stop(&mut self) {
         if let Some(c) = self.cancel.take() {
@@ -576,7 +579,6 @@ impl App {
         let db = self.db.clone();
         let session = self.session;
         self.busy = true;
-        self.file = None;
         self.status = "Writing graph…".into();
         Ok(Task::perform(
             async move {
@@ -670,10 +672,10 @@ impl App {
         match self.handle(msg) {
             Ok(task) => task,
             Err(e) => {
+                self.closing_after_save = None;
                 if let Some(report) =
                     e.downcast_ref::<constellation_core::conversion::ConversionReport>()
                 {
-                    self.file = None;
                     self.result = report.to_string();
                     self.result_table = Some(Arc::new(serde_json::json!(report)));
                     self.status = format!("Conversion stopped · {} issues", report.issues.len());
@@ -684,29 +686,52 @@ impl App {
             }
         }
     }
-    fn file_dialog(&mut self, op: Op) -> Result<()> {
+    fn begin_file_operation(&mut self, op: Op) -> Result<Task<Msg>> {
         match op {
             Op::New => self.reset(Document::default(), None, Format::Native, None)?,
             Op::Demo => {
                 let (g, _) =
                     fmt::decode(include_bytes!("../../../fixtures/architecture.graphjson"))?;
                 self.reset(Document::new(g)?, None, Format::Native, None)?;
-                self.status = "Bundled commerce architecture".into()
+                self.untitled_name = "Commerce architecture";
+                self.views[0].name = "Full graph".into();
+                let positions: Positions = [
+                    ("ordering", [-0.74, 0.70, 0.08]),
+                    ("inventory-service", [0.28, 0.74, -0.14]),
+                    ("customer", [-1.02, -0.04, -0.10]),
+                    ("order-api", [-0.21, 0.14, 0.28]),
+                    ("bank", [1.02, 0.49, -0.2]),
+                    ("payment-gateway", [0.53, 0.08, 0.14]),
+                    ("invoice", [0.93, -0.53, -0.14]),
+                    ("ordercreated", [0.12, -0.67, 0.09]),
+                    ("order", [-0.65, -0.51, 0.20]),
+                ]
+                .into_iter()
+                .map(|(id, p)| (id.to_owned(), p))
+                .collect();
+                self.views.push(Saved {
+                    name: "Order flow".into(),
+                    mode: Mode::Spatial,
+                    neighborhood: Some(positions.keys().cloned().collect()),
+                    plan: View {
+                        positions: positions.clone(),
+                        ..View::default()
+                    },
+                    spatial: View {
+                        positions,
+                        yaw: 0.05,
+                        pitch: 0.08,
+                        ..View::default()
+                    },
+                    ..Saved::default()
+                });
+                self.active = 1;
+                self.rebuild();
+                self.selected = Some((false, "order-api".into()));
             }
-            _ => {
-                self.input = match op {
-                    Op::Workspace => self
-                        .ws
-                        .as_ref()
-                        .map(|(p, _)| p.display().to_string())
-                        .unwrap_or_default(),
-                    _ => String::new(),
-                };
-                self.chosen_path = None;
-                self.file = Some(op)
-            }
+            op => return Ok(Task::done(Msg::Choose(op))),
         }
-        Ok(())
+        Ok(Task::none())
     }
     fn replace_projection(&mut self, graph: Graph) -> Result<()> {
         let revision = self.doc.revision + 1;
@@ -819,6 +844,12 @@ impl App {
     }
     fn handle(&mut self, msg: Msg) -> Result<Task<Msg>> {
         let mut task = Task::none();
+        if self.pending.is_some()
+            && !msg.is_worker_event()
+            && !matches!(msg, Msg::Confirm | Msg::Cancel | Msg::ConfirmSave)
+        {
+            return Ok(task);
+        }
         #[cfg(feature = "database")]
         if let Msg::ImportChecked(r) = msg {
             self.busy = false;
@@ -874,39 +905,28 @@ impl App {
             return Ok(task);
         }
         match msg {
-            Msg::File(op) => {
-                if matches!(
-                    op,
-                    Op::New | Op::Demo | Op::Open | Op::CreateDb | Op::OpenWrite
-                ) && self.dirty()
-                {
-                    self.pending = Some((
-                        "Replace source and discard unsaved graph or view changes?".into(),
-                        Pending::File(op),
-                    ))
-                } else {
-                    self.file_dialog(op)?
-                }
+            Msg::File(op) => return self.begin_file_operation(op),
+            Msg::Choose(_)
+            | Msg::Recent(_)
+            | Msg::NewWindow
+            | Msg::FocusWindow(_)
+            | Msg::CloseCurrent => {
+                unreachable!("window manager handles desktop commands")
             }
-            Msg::Path(p) => {
-                self.input = p;
-                self.chosen_path = None;
+            Msg::SearchFocus => {
+                self.panels = true;
+                return Ok(iced::widget::operation::focus("explorer-search"));
             }
-            Msg::Browse => {
-                let d = rfd::FileDialog::new();
-                let path = if matches!(
-                    self.file,
-                    Some(Op::Open | Op::OpenWrite | Op::Import | Op::Append)
-                ) {
-                    d.pick_file()
-                } else {
-                    d.save_file()
-                };
-                if let Some(p) = path {
-                    self.input = p.display().to_string();
-                    self.chosen_path = Some(p)
-                }
+            Msg::Inspector => self.inspector = !self.inspector,
+            Msg::AnalysisTools => {
+                self.inspector = true;
+                self.analysis_tools = !self.analysis_tools;
             }
+            Msg::ManageViews => {
+                self.panels = true;
+                self.manage_views = !self.manage_views;
+            }
+            Msg::Help => self.help = !self.help,
             #[cfg(feature = "database")]
             Msg::ImportChecked(_) | Msg::Edited(..) => unreachable!(),
             Msg::AppendReady(result) => {
@@ -932,19 +952,16 @@ impl App {
                         self.remember(&p);
                     }
                     self.status = format!("Graph written to {}", p.display());
+                    if adopt && let Some(id) = self.closing_after_save.take() {
+                        return self.handle(Msg::Close(id));
+                    }
                 }
             }
             Msg::Loaded(result) => {
                 self.busy = false;
                 self.accept(Arc::unwrap_or_clone(result.map_err(anyhow::Error::msg)?))?;
             }
-            Msg::Go => {
-                let p = self
-                    .chosen_path
-                    .clone()
-                    .unwrap_or_else(|| PathBuf::from(&self.input));
-                ensure!(!p.as_os_str().is_empty(), "enter a file path");
-                let op = self.file.clone().context("no file operation")?;
+            Msg::Selected(op, p) => {
                 match op {
                     Op::Open | Op::OpenWrite | Op::CreateDb => {
                         return Ok(self.load_task(
@@ -979,7 +996,6 @@ impl App {
                             "writable document required"
                         );
                         self.busy = true;
-                        self.file = None;
                         return Ok(Task::perform(
                             async move {
                                 fmt::read(&p)
@@ -993,7 +1009,12 @@ impl App {
                     Op::ExportView => {
                         return self.save_graph(&p, output_format(&p, false)?, false, true);
                     }
-                    Op::Workspace => self.save_ws(&p)?,
+                    Op::Workspace => {
+                        self.save_ws(&p)?;
+                        if let Some(id) = self.closing_after_save.take() {
+                            return self.close(id);
+                        }
+                    }
                     Op::Import => {
                         #[cfg(feature = "database")]
                         {
@@ -1017,15 +1038,16 @@ impl App {
                     _ => bail!("invalid operation"),
                 }
                 self.status = format!("{op:?} · {}", p.display());
-                self.file = None
             }
+            Msg::Save if self.welcome || self.database() => (),
             Msg::Save => {
-                if let Some(p) = self.path.clone()
+                if !self.read_only
+                    && let Some(p) = self.path.clone()
                     && self.format != Format::Plain
                 {
                     return self.save_graph(&p, self.format, true, false);
                 } else {
-                    self.file_dialog(Op::SaveAs)?
+                    return self.begin_file_operation(Op::SaveAs);
                 }
             }
             Msg::Close(id) => {
@@ -1039,11 +1061,14 @@ impl App {
                 }
             }
             Msg::ConfirmSave => {
-                self.pending = None;
+                self.closing_after_save = match self.pending.take() {
+                    Some((_, Pending::Close(id))) => Some(id),
+                    _ => None,
+                };
                 if self.doc.dirty() {
                     return self.handle(Msg::Save);
                 }
-                self.file_dialog(Op::Workspace)?
+                return self.begin_file_operation(Op::Workspace);
             }
             Msg::Confirm => {
                 if let Some((_, p)) = self.pending.take() {
@@ -1059,7 +1084,6 @@ impl App {
                             let db = self.db.as_ref().context("open a database")?.clone();
                             self.busy = true;
                             self.discard_result = false;
-                            self.file = None;
                             self.status = "Importing…".into();
                             let c = Arc::new(AtomicBool::new(false));
                             self.import_cancel = Some(c.clone());
@@ -1099,7 +1123,9 @@ impl App {
                             self.views = views;
                             self.rebuild()
                         }
-                        Pending::File(op) => self.file_dialog(op)?,
+                        Pending::ReopenWritable(path) => {
+                            return Ok(self.load_task(path, true, false));
+                        }
                         Pending::Close(id) => task = self.close(id)?,
                         #[cfg(feature = "database")]
                         Pending::DeleteNative(id, edges) => {
@@ -1133,10 +1159,13 @@ impl App {
                     }
                 }
             }
+            Msg::Cancel if self.pending.take().is_some() => {
+                self.closing_after_save = None;
+            }
             Msg::Cancel => {
-                self.pending = None;
+                self.help = false;
+                self.closing_after_save = None;
                 self.form = None;
-                self.file = None;
                 self.edge_mode = false;
                 self.edge_source = None;
                 self.stop()
@@ -1767,10 +1796,7 @@ impl App {
                 self.save_preferences()?;
                 self.status = "Preferences saved".into();
             }
-            Msg::Recent(p) => {
-                ensure!(self.welcome, "choose Open to replace the current source");
-                task = self.load_task(p, false, false);
-            }
+
             Msg::Settings => self.settings = !self.settings,
             Msg::PanelWidth(left, w) => {
                 if left {

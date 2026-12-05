@@ -1,0 +1,37 @@
+UTC: 2026-12-05T10:13:02+00:00
+Product commit: 5bcb6c59c4eb31bb54a87ae2b121437625b1963d
+Toolchain: rustc 1.100.0 (0ef1bc386 2026-11-09)
+Environment: Linux x86_64, Cargo test profile
+Command (from constellation/): cargo +stable test --locked --offline -p constellation-grafeo --test persistence -p constellation-formats --test interchange
+Exit status: 0
+
+    Finished `test` profile [unoptimized] target(s) in 0.09s
+     Running tests/interchange.rs (target/debug/build/constellation-formats/b0170e59cec804ff/out/interchange-b0170e59cec804ff)
+
+running 13 tests
+test plain_id_and_property_rules ... ok
+test parallel_zero_weight_direction_and_undirected_loop ... ok
+test hostile_and_malformed_inputs ... ok
+test ordinary_keys_and_direction ... ok
+test reject_invalid_native_typed_values ... ok
+test strict_xml_structure ... ok
+test saves_detect_changes_and_refuse_overwrite ... ok
+test transaction_checkpoint_cascade ... ok
+test commerce_analysis ... ok
+test append_is_atomic_and_reversible ... ok
+test round_trips ... ok
+test incident_index_matches_graph_after_edit_batches ... ok
+test float_bits_survive_native_and_extended ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/persistence.rs (target/debug/build/constellation-grafeo/8b01804aaae880ac/out/persistence-8b01804aaae880ac)
+
+running 4 tests
+test refuse_legacy_or_unknown_writes ... ok
+test typed_query_table_is_exportable ... ok
+test checked_cascade_uses_authoritative_incident_edges ... ok
+test import_create_edit_reopen ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

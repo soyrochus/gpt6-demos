@@ -1,0 +1,12 @@
+UTC: 2026-12-05T10:21:53+00:00
+Environment: Linux x86_64, packaged native CLI
+Tool: constellation-desktop 0.1.0
+Executable SHA-256: 69eaad4983db9f7276d92d8d0a994809e24efb154ca079a30885fa8f998cfefc
+Input: fixtures/mixed-values.graphjson
+Input SHA-256: 9b6d9bd7810293af450789709375eb8f4462525aadd9ae701cce15f0f66b2f3c
+Command: constellation convert fixtures/mixed-values.graphjson mixed.graphml --graphml-mode extended
+Extended GraphML SHA-256: b2dd4e5c57d5e8504f4f4044c24f77d45a87416b76dc16f4e1d8dc8b5c4e44b7
+Validate extended output: {"edges":3,"format":"Extended","nodes":2,"valid":true,"version":1}
+Command: constellation convert mixed.graphml mixed.graphjson
+Restored GraphJSON SHA-256: 2543daa2da5908999c7b4f494bcbca810b1916fce6c7340e9db92bf9651a9656
+Result: Both conversions exited 0. All graph properties, node IDs, labels, typed values, edge IDs, endpoints, types and directions matched after ordering by ID and sorting labels.

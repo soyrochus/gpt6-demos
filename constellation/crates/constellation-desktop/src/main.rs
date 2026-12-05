@@ -129,7 +129,7 @@ fn run() -> Result<()> {
         Some(Command::New) => (None, true, false),
         None => (None, false, false),
     };
-    iced::application(
+    iced::daemon(
         move || {
             let mut app = app::App::boot(path.as_deref(), new);
             if bench.is_none() && !startup {
@@ -142,20 +142,21 @@ fn run() -> Result<()> {
             if let Some(spatial) = bench {
                 app.benchmark(spatial);
             }
-            app
+            app::desktop::Desktop::boot(
+                app,
+                if bench.is_some() {
+                    iced::Size::new(1440., 900.)
+                } else {
+                    iced::Size::new(1280., 820.)
+                },
+            )
         },
-        app::App::update,
-        app::App::view,
+        app::desktop::Desktop::update,
+        app::desktop::Desktop::view,
     )
-    .title(app::App::title)
-    .window_size(if bench.is_some() {
-        (1440., 900.)
-    } else {
-        (1280., 820.)
-    })
-    .exit_on_close_request(false)
-    .theme(app::App::theme)
-    .subscription(app::App::subscriptions)
+    .title(app::desktop::Desktop::title)
+    .theme(app::desktop::Desktop::theme)
+    .subscription(app::desktop::Desktop::subscription)
     .run()
     .context("native window")?;
     Ok(())
