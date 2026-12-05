@@ -35,11 +35,13 @@ cargo build --release --locked -p constellation-desktop --no-default-features --
 ```sh
 constellation new
 constellation open example.grafeo --read-only
-constellation open overview.constellation.json
+constellation open overview.constellation.json --writable
 constellation validate fixtures/architecture.graphjson --json
 constellation convert fixtures/mixed.graphml mixed.graphjson
 constellation convert mixed.graphjson exchange.graphml --graphml-mode extended
 ```
+
+Existing sources open read-only by default. Choose **Enable editing** beside the filename or pass `--writable` to edit a graph file, a database or the source of a workspace.
 
 Validation and conversion run headlessly. Conversion creates a new file by default. Supply `--force` to replace an existing destination. Extended GraphML preserves canonical values. Portable mode refuses incompatible input before writing. Run `constellation --help` for the installed commands.
 

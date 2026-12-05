@@ -57,6 +57,7 @@ pub enum Msg {
     File(Op),
     Choose(Op),
     Selected(Op, PathBuf),
+    EnableEditing,
     NewWindow,
     FocusWindow(window::Id),
     CloseCurrent,
@@ -185,7 +186,6 @@ enum Pending {
     DeleteView,
     #[cfg(feature = "database")]
     Import(Arc<Graph>),
-    ReopenWritable(PathBuf),
     Close(window::Id),
     Delete,
     Query(bool),
@@ -221,7 +221,7 @@ pub struct App {
     source_id: String,
     untitled_name: &'static str,
     welcome: bool,
-    pub read_only: bool,
+    read_only: bool,
     data_page: usize,
     page_size: u16,
     pub startup: Option<(iced::time::Instant, bool)>,
@@ -281,8 +281,8 @@ pub struct App {
     db: Option<Arc<constellation_grafeo::Database>>,
 }
 impl App {
-    pub fn boot(path: Option<&Path>, new: bool) -> Self {
-        let mut a = Self {
+    pub fn boot(new: bool) -> Self {
+        Self {
             doc: Document::default(),
             visible: Graph::default(),
             scene_cache: Default::default(),
@@ -357,13 +357,12 @@ impl App {
             import_cancel: None,
             #[cfg(feature = "database")]
             db: None,
-        };
-        if let Some(p) = path
-            && let Err(e) = a.open(p, false, false)
-        {
-            a.status = format!("{e:#}")
         }
-        a
+    }
+    pub fn open_at_startup(&mut self, path: &Path, writable: bool) {
+        if let Err(e) = self.open(path, writable, false) {
+            self.status = format!("{e:#}");
+        }
     }
     fn database(&self) -> bool {
         #[cfg(feature = "database")]
@@ -376,11 +375,16 @@ impl App {
         }
     }
     fn writable(&self) -> bool {
-        #[cfg(feature = "database")]
-        if let Some(db) = &self.db {
-            return db.writable && !self.stale;
+        !self.read_only && !self.stale
+    }
+    fn access_label(&self) -> &'static str {
+        if self.read_only {
+            "Read-only"
+        } else if self.stale {
+            "Editing paused"
+        } else {
+            "Writable"
         }
-        !self.read_only
     }
     pub fn title(&self) -> String {
         format!(
@@ -523,7 +527,7 @@ impl App {
             std::mem::take(&mut self.recent),
         );
         self.stop();
-        *self = Self::boot(None, true);
+        *self = Self::boot(true);
         self.session = session;
         self.analysis_gen = analysis_gen;
         self.generation = generation;
@@ -762,14 +766,14 @@ impl App {
         }
         Ok(Task::none())
     }
-    fn replace_projection(&mut self, graph: Graph) -> Result<()> {
+    fn replace_projection(&mut self, graph: Graph, scope: &'static str) -> Result<()> {
         let revision = self.doc.revision + 1;
         self.doc = Document::new(graph)?;
         self.doc.revision = revision;
         self.selected = None;
         self.multi.clear();
         self.stale = false;
-        self.scope = "initial database sample";
+        self.scope = scope;
         self.rebuild();
         Ok(())
     }
@@ -777,17 +781,25 @@ impl App {
     fn edit_task(
         &mut self,
         edge: bool,
-        operation: impl FnOnce(&constellation_grafeo::Database) -> Result<String> + Send + 'static,
+        operation: impl FnOnce(&constellation_grafeo::Database, &Graph) -> Result<String>
+        + Send
+        + 'static,
     ) -> Result<Task<Msg>> {
         ensure!(self.writable(), "writable current database required");
         let db = self.db.as_ref().context("open a database")?.clone();
         let session = self.session;
         self.busy = true;
+        let before = self.doc.graph().clone();
         self.status = "Committing database transaction…".into();
         Ok(Task::perform(
             async move {
-                operation(&db)
-                    .map(|key| (key, db.sample().map_err(|e| format!("{e:#}"))))
+                operation(&db, &before)
+                    .map(|key| {
+                        let graph = db
+                            .refresh_projection(&before, Some(&key))
+                            .map_err(|e| format!("{e:#}"));
+                        (key, graph)
+                    })
                     .map_err(|e| format!("{e:#}"))
             },
             move |out| Msg::Edited(session, edge, out),
@@ -797,15 +809,14 @@ impl App {
         ensure!(self.writable(), "read-only session");
         #[cfg(feature = "database")]
         if self.db.is_some() {
-            let before = self.doc.graph().clone();
             let edge = matches!(
                 &edit,
                 Edit::AddEdge(_) | Edit::SetEdge(_) | Edit::RemoveEdge(_)
             );
-            return self.edit_task(edge, move |db| {
+            return self.edit_task(edge, move |db, before| {
                 let mut checked = Document::new(before.clone())?;
                 checked.apply(vec![edit.clone()])?;
-                db.edit(&edit, &before)
+                db.edit(&edit, before)
             });
         }
         self.doc.apply(vec![edit])?;
@@ -815,7 +826,7 @@ impl App {
         Ok(Task::none())
     }
     fn begin_form(&mut self, edge: bool, existing: bool) -> Result<()> {
-        ensure!(self.writable(), "database read-only");
+        ensure!(self.writable(), "editing is unavailable");
         let id = if existing {
             self.selected
                 .as_ref()
@@ -874,6 +885,8 @@ impl App {
     fn handle(&mut self, msg: Msg) -> Result<Task<Msg>> {
         let mut task = Task::none();
         if self.pending.is_some()
+            && !(matches!(self.pending, Some((_, Pending::Rebind(_))))
+                && matches!(msg, Msg::EnableEditing))
             && !msg.is_worker_event()
             && !matches!(msg, Msg::Confirm | Msg::Cancel | Msg::ConfirmSave)
         {
@@ -906,13 +919,18 @@ impl App {
                         "Committed {key}. Refresh failed: {e}. Use Refresh before editing"
                     )
                 })?;
-                self.replace_projection(graph)?;
+                self.replace_projection(graph, self.scope)?;
+                self.status = format!("Committed {key}");
                 if (edge && self.visible.edges.iter().any(|e| e.id == key))
                     || (!edge && self.visible.node(&key).is_some())
                 {
-                    self.selected = Some((edge, key.clone()));
+                    self.selected = Some((edge, key));
+                } else if self.doc.graph().node(&key).is_some()
+                    || self.doc.graph().edges.iter().any(|e| e.id == key)
+                {
+                    self.status
+                        .push_str(" · Outside the current view filters or limit");
                 }
-                self.status = format!("Committed {key}");
             }
             return Ok(task);
         }
@@ -933,7 +951,24 @@ impl App {
             self.status = "Wait for the active operation".into();
             return Ok(task);
         }
+        if matches!(
+            msg,
+            Msg::NewNode
+                | Msg::NewEdge
+                | Msg::Edit
+                | Msg::Delete
+                | Msg::History(_)
+                | Msg::Apply
+                | Msg::Selected(Op::Import | Op::Append, _)
+        ) {
+            ensure!(
+                !self.read_only,
+                "This source is read-only. Choose Enable editing."
+            );
+            ensure!(!self.stale, "Refresh the database before editing.");
+        }
         match msg {
+            Msg::EnableEditing => return self.enable_editing(),
             Msg::File(op) => return self.begin_file_operation(op),
             Msg::Choose(_)
             | Msg::Recent(_)
@@ -1152,13 +1187,10 @@ impl App {
                             self.views = views;
                             self.rebuild()
                         }
-                        Pending::ReopenWritable(path) => {
-                            return Ok(self.load_task(path, true, false));
-                        }
                         Pending::Close(id) => task = self.close(id)?,
                         #[cfg(feature = "database")]
                         Pending::DeleteNative(id, edges) => {
-                            task = self.edit_task(false, move |db| {
+                            task = self.edit_task(false, move |db, _| {
                                 db.delete_confirmed(&id, &edges)?;
                                 Ok(id)
                             })?;
@@ -1794,8 +1826,7 @@ impl App {
                 if let Some(db) = &self.db {
                     let graph = db.neighborhood(id)?;
                     self.views[self.active].neighborhood = None;
-                    self.replace_projection(graph)?;
-                    self.scope = "one-hop database neighborhood";
+                    self.replace_projection(graph, "one-hop database neighborhood")?;
                     self.status="One-hop database neighborhood · bounded to 5,000 nodes and 20,000 relationships".into();
                     return Ok(task);
                 }
@@ -1892,13 +1923,12 @@ impl App {
                     .take()
                     .context("query has no typed entities")?;
                 let output = std::mem::take(&mut self.result);
-                self.replace_projection(g)?;
+                self.replace_projection(g, "query entities and endpoints")?;
                 self.neighbors = None;
                 self.views[self.active].search.clear();
                 self.selected = None;
                 self.rebuild();
                 self.result = output;
-                self.scope = "query entities and endpoints";
                 self.status = "Scope: entities returned by query and edge endpoints".into()
             }
             Msg::ToggleConsole => self.console = !self.console,
@@ -1923,7 +1953,7 @@ impl App {
                     self.import_cancel = None;
                     match r {
                         Ok((out, g, entities, table)) => {
-                            self.replace_projection(g)?;
+                            self.replace_projection(g, "initial database sample")?;
                             self.result = out;
                             self.result_table = if self.discard_result { None } else { table };
                             self.query_graph = entities;

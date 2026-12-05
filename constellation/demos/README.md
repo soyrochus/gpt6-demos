@@ -6,9 +6,9 @@ The 13 GraphJSON files are independently openable views of one model. The [nativ
 
 ## Open the demo
 
-In Constellation, choose **Open graph or workspace…** on Welcome, or **Open…** in the workbench. Open the walkthrough above. Select **Confirm the pending import** and follow `issues`, `handledBy` and `invokes` to **Import one transaction**. Its inspector records the input, write effects, failure behavior and exact Rust source anchor. Follow the test branch back from the import requirement to see what was exercised.
+In Constellation, choose **Open read-only…** on Welcome or in the File menu. Open the walkthrough above. Select **Confirm the pending import** and follow `issues`, `handledBy` and `invokes` to **Import one transaction**. Its inspector records the input, write effects, failure behavior and exact Rust source anchor. Follow the test branch back from the import requirement to see what was exercised.
 
-Open the Grafeo file to explore all views together. The full desktop build opens it read-only and shows an initial sample of up to 200 nodes. Queries run against the complete database. Each GraphJSON view also opens in the file-only build.
+Open the Grafeo file to explore all views together. The full desktop build opens it read-only and shows an initial sample of up to 200 nodes. Queries run against the complete database. Each GraphJSON view also opens in the file-only build. Both formats show their access mode under the filename. Choose **Enable editing** to edit the open source, or choose **File → Open for Editing…** when opening it. Grafeo commits edits on **Apply**.
 
 With `constellation` on your PATH, run these commands from the project's `constellation/` directory. The [project README](../README.md) gives the packaged executable path and build instructions.
 

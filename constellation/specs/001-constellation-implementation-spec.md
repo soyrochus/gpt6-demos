@@ -418,7 +418,7 @@ Use a native single-document interface. Each top-level window owns a source, sel
 | Region | Contents |
 |---|---|
 | Application menu | File, Edit, View, Workspace, Tools, Window and Help. Linux and Windows show an in-window menu bar. macOS uses the system menu for the focused document. Window lists the open documents. |
-| Document header | Source name, source kind and grouped 2D, 3D and Data selectors with a visible active state. |
+| Document header | Source name, source kind, a text label for the current access mode, an **Enable editing** action for read-only sources, and grouped 2D, 3D and Data selectors with a visible active state. |
 | Explorer | Saved views, label and relationship filters, and searchable entities. Filter swatches use the canvas colors. |
 | Canvas | The largest surface. Show the active view, visible scope, frame/fit controls, and directional edges. Use soft highlights on nodes and a distinct ring for selection. Dense scenes keep the bounded renderer. |
 | Inspector | Selection caption, labels, ID, typed property rows and incident relationships with direction and endpoint names. |
@@ -444,6 +444,8 @@ Use Material-inspired tonal surfaces, rounded controls, charcoal panels, a viole
 | Select all visible | Cmd/Ctrl+A (canvas focused) |
 
 Open, Save As, workspace save, append, native database create/open/import and exports launch an operating-system file chooser directly, parented to the invoking window. Use operation-specific titles, file filters and suggested output names. Cancel returns to the same view, selection and draft. The chooser handles path entry and browsing. After selection, apply the existing conversion preflight, source fingerprint and overwrite rules. Keep native file selection separate from editing a node or confirming a database mutation. Respect native text editing and IME.
+
+Existing graph files, Grafeo databases and workspace sources open read-only by default. New sources start writable. **Open for Editing…** and `open --writable` request write access to the underlying source, including through a workspace. A denied request shows the reason and the resulting access mode. Switching perspective preserves access. Returning to an already-open document preserves its session, and **Enable editing** upgrades the open document in place.
 
 ### 9.3 Source explorer
 

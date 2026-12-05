@@ -52,6 +52,13 @@ fn wait<T>(mut f: impl FnMut() -> Result<Option<T>>) -> Result<T> {
 
 impl Desktop {
     fn open() -> Result<(Self, Window)> {
+        Self::open_source(
+            &Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../demos/jsongraph/01-constellation/00-start-here.graphjson"),
+        )
+    }
+
+    fn open_source(fixture: &Path) -> Result<(Self, Window)> {
         let mut xvfb = Process(
             Command::new("Xvfb")
                 .args([
@@ -75,8 +82,6 @@ impl Desktop {
         let prefs = tempfile::tempdir()?;
         let binary = std::env::var_os("CONSTELLATION_TEST_BINARY")
             .unwrap_or_else(|| env!("CARGO_BIN_EXE_constellation").into());
-        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../demos/jsongraph/01-constellation/00-start-here.graphjson");
         x.change_property8(
             PropMode::REPLACE,
             root,
@@ -103,7 +108,7 @@ impl Desktop {
             _xvfb: xvfb,
             _prefs: prefs,
         };
-        let window = desktop.window_named("00-start-here")?;
+        let window = desktop.window_named(fixture.file_name().unwrap().to_str().unwrap())?;
         desktop
             .x
             .set_input_focus(InputFocus::PARENT, window, x11rb::CURRENT_TIME)?
@@ -656,6 +661,43 @@ fn panel_scroll_latency() -> Result<()> {
             || d.pixels(w, x - 70, 335, 140, 120),
             30,
         )?;
+    }
+    Ok(())
+}
+
+#[test]
+#[ignore = "requires Xvfb with XTEST"]
+fn enable_editing_from_the_graph_header() -> Result<()> {
+    let demos = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demos");
+    let mut fixtures = vec![("jsongraph/01-constellation/00-start-here.graphjson", 120)];
+    if cfg!(feature = "database") {
+        fixtures.push(("grafeo/01-constellation.grafeo", 57));
+    }
+    for (name, new_node_menu_y) in fixtures {
+        let dir = tempfile::tempdir()?;
+        let src = demos.join(name);
+        let copy = dir.path().join(src.file_name().unwrap());
+        std::fs::copy(src, &copy)?;
+        let (d, w) = Desktop::open_source(&copy)?;
+        let header_has = |bgr: &[u8]| -> Result<bool> {
+            Ok(d.pixels(w, 65, 48, 165, 58)?
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|p| &p[..3] == bgr))
+        };
+        let amber = [0x7a, 0xb4, 0xf1];
+        let green = [0xc7, 0xdc, 0xa3];
+        wait(|| Ok(header_has(&amber)?.then_some(())))
+            .with_context(|| format!("show read-only header for {name}"))?;
+        d.click(1040, 77)?;
+        wait(|| Ok(header_has(&green)?.then_some(()))).context("enable editing in place")?;
+        d.click(198, 18)?;
+        settle();
+        d.click(249, new_node_menu_y)?;
+        wait(|| Ok((!header_has(&green)?).then_some(()))).context("enter New Node editor")?;
+        d.keys(&[0xff1b])?;
+        wait(|| Ok(header_has(&green)?.then_some(()))).context("return to writable graph")?;
     }
     Ok(())
 }

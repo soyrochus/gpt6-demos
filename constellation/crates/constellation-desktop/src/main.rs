@@ -28,6 +28,9 @@ enum Command {
         path: Option<PathBuf>,
         #[arg(long)]
         read_only: bool,
+        /// Open an existing graph, workspace or database for editing.
+        #[arg(long, conflicts_with = "read_only", requires = "path")]
+        writable: bool,
     },
     Validate {
         path: PathBuf,
@@ -69,15 +72,15 @@ fn run() -> Result<()> {
     let mut startup = false;
     let cli = Cli::parse();
     let mut bench = None;
-    let (path, new, read_only) = match cli.command {
+    let (path, new, writable) = match cli.command {
         Some(Command::BenchStartup { path }) => {
             startup = true;
-            (path, false, true)
+            (path, false, false)
         }
         Some(Command::BenchView { path, spatial }) => {
             formats::decode(&formats::read(&path)?)?;
             bench = Some(spatial);
-            (Some(path), false, true)
+            (Some(path), false, false)
         }
         Some(Command::Validate { path, json }) => {
             let result = formats::read(&path).and_then(|b| formats::decode(&b));
@@ -125,17 +128,19 @@ fn run() -> Result<()> {
             formats::save(&output, &b, old)?;
             return Ok(());
         }
-        Some(Command::Open { path, read_only }) => (path, false, read_only),
+        Some(Command::Open { path, writable, .. }) => (path, false, writable),
         Some(Command::New) => (None, true, false),
         None => (None, false, false),
     };
     iced::daemon(
         move || {
-            let mut app = app::App::boot(path.as_deref(), new);
+            let mut app = app::App::boot(new);
+            if let Some(p) = &path {
+                app.open_at_startup(p, writable);
+            }
             if bench.is_none() && !startup {
                 app.load_preferences();
             }
-            app.read_only = read_only;
             if startup {
                 app.startup = Some((started, false));
             }

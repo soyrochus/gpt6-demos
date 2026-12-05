@@ -59,6 +59,37 @@ impl Database {
         let edges = edges.map(|id| edge(id)).collect::<Result<_>>()?;
         self.transaction(|s| projection(s, nodes, edges, false, true))
     }
+    /// Refresh the displayed native entities after a commit or a handle change.
+    /// A full projection gives the oldest native ID’s slot to the newly created entity.
+    pub fn refresh_projection(&self, before: &Graph, edited: Option<&str>) -> Result<Graph> {
+        use std::collections::BTreeSet;
+        let mut nodes = before
+            .nodes
+            .iter()
+            .map(|n| node(&n.id))
+            .collect::<Result<BTreeSet<_>>>()?;
+        let mut edges = before
+            .edges
+            .iter()
+            .map(|e| edge(&e.id))
+            .collect::<Result<BTreeSet<_>>>()?;
+        if let Some(key) = edited {
+            if key.starts_with("g:e:") {
+                let id = edge(key)?;
+                if !edges.contains(&id) && edges.len() >= 4000 {
+                    edges.pop_first();
+                }
+                edges.insert(id);
+            } else {
+                let id = node(key)?;
+                if !nodes.contains(&id) && nodes.len() >= 200 {
+                    nodes.pop_first();
+                }
+                nodes.insert(id);
+            }
+        }
+        self.transaction(|s| projection(s, nodes, edges, false, false))
+    }
     pub fn edit(&self, edit: &Edit, before: &Graph) -> Result<String> {
         ensure!(self.writable, "database is read-only");
         self.transaction(|s| match edit {

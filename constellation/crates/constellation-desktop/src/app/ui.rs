@@ -125,7 +125,8 @@ impl App {
                 heading("Open a graph", 34),
                 text("Explore a graph document, workspace or local database.").size(16),
                 row![
-                    action("Open…", Msg::File(Op::Open)).style(style::selected),
+                    action("Open read-only…", Msg::File(Op::Open)).style(style::selected),
+                    action("Open for editing…", Msg::File(Op::OpenWrite)),
                     action("New graph", Msg::File(Op::New))
                 ]
                 .spacing(8),
@@ -180,13 +181,38 @@ impl App {
             } else {
                 "Graph document"
             };
+            let access = self.access_label();
+            let color = if self.writable() {
+                self.theme().palette().success
+            } else {
+                self.theme().palette().warning
+            };
+            let mut access_controls = row![].align_y(iced::Center);
+            if self.stale {
+                #[cfg(feature = "database")]
+                {
+                    access_controls = access_controls.push(action("Refresh", Msg::Refresh));
+                }
+            } else if self.read_only {
+                access_controls =
+                    access_controls.push(action("Enable editing", Msg::EnableEditing));
+            }
             let title = self.name();
             shell = shell.push(
                 container(
                     row![
                         scene::emblem(40.),
-                        column![heading(title, 22), text(source).size(12)].spacing(1),
-                        Space::new().width(Fill),
+                        column![
+                            heading(title, 22)
+                                .wrapping(iced::widget::text::Wrapping::None)
+                                .height(28),
+                            row![dot(color), section(access), text(source).size(12)]
+                                .spacing(7)
+                                .align_y(iced::Center)
+                        ]
+                        .spacing(1)
+                        .width(Fill),
+                        access_controls,
                         container(modes).padding(3).style(style::elevated)
                     ]
                     .align_y(iced::Center)
@@ -265,24 +291,13 @@ impl App {
                 );
             }
             shell = shell.push(body);
-            let access = if self.stale {
-                "Refresh required"
-            } else if self.writable() {
-                "Writable"
-            } else {
-                "Read-only"
-            };
             let scope = if self.database() {
                 self.scope
             } else {
                 "document"
             };
             let mut status = row![
-                dot(if self.stale {
-                    iced::color!(0xf1b47a)
-                } else {
-                    iced::color!(0x84cfb4)
-                }),
+                dot(color),
                 text(format!("{source} · {access}")).size(12),
                 Space::new().width(Fill),
                 text(format!(

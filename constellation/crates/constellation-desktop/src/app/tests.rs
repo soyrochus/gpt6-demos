@@ -5,7 +5,7 @@ fn send(app: &mut App, m: Msg) {
 #[test]
 fn document_edit_workspace_restore() {
     let dir = tempfile::tempdir().unwrap();
-    let mut app = App::boot(None, false);
+    let mut app = App::boot(false);
     send(&mut app, Msg::File(Op::Demo));
     assert_eq!(app.visible.nodes.len(), 9);
     assert_eq!(app.selected.as_ref().unwrap().1, "order-api");
@@ -33,7 +33,8 @@ fn document_edit_workspace_restore() {
     complete(&mut app, save);
     let w = dir.path().join("overview.constellation.json");
     app.save_ws(&w).unwrap();
-    let mut other = App::boot(Some(&w), false);
+    let mut other = App::boot(false);
+    other.open_at_startup(&w, true);
     assert_eq!(other.doc.graph(), app.doc.graph());
     assert_eq!(other.views[0].mode, Mode::Spatial);
     assert!(other.camera().pins.contains(&id));
@@ -47,7 +48,7 @@ fn document_edit_workspace_restore() {
 }
 #[test]
 fn closure_and_stale_layout() {
-    let mut app = App::boot(None, false);
+    let mut app = App::boot(false);
     send(&mut app, Msg::File(Op::Demo));
     let old = app.generation;
     send(&mut app, Msg::Search("order".into()));
@@ -58,7 +59,7 @@ fn closure_and_stale_layout() {
 
 #[test]
 fn zoom_anchor_drag_and_fit() {
-    let mut app = App::boot(None, true);
+    let mut app = App::boot(true);
     send(&mut app, Msg::Fit);
     assert!(app.camera().zoom.is_finite());
     let _ = app.begin_file_operation(Op::Demo).unwrap();
@@ -100,7 +101,7 @@ fn commerce_demo_through_workers_and_native_database() {
         run(a, Msg::Selected(op, p.to_owned()));
     }
     let dir = tempfile::tempdir().unwrap();
-    let mut a = App::boot(None, false);
+    let mut a = App::boot(false);
     run(&mut a, Msg::File(Op::Demo));
     run(&mut a, Msg::SwitchView(0));
     run(&mut a, Msg::Fit);
@@ -181,7 +182,7 @@ fn complete(a: &mut App, t: Task<Msg>) {
 #[test]
 fn postcommit_refresh_failure_blocks_edits_and_late_completion_is_discarded() {
     let dir = tempfile::tempdir().unwrap();
-    let mut a = App::boot(None, true);
+    let mut a = App::boot(true);
     a.open(&dir.path().join("stale.grafeo"), true, true)
         .unwrap();
     let id = a.session;
@@ -203,4 +204,189 @@ fn postcommit_refresh_failure_blocks_edits_and_late_completion_is_discarded() {
     ));
     assert_eq!(a.doc.revision, revision);
     assert!(!a.stale);
+}
+
+fn run_message(app: &mut App, message: Msg) {
+    let task = app.handle(message).unwrap();
+    complete(app, task);
+}
+
+fn check_read_only(app: &mut App) {
+    for mode in [Mode::Plan, Mode::Spatial, Mode::Data] {
+        send(app, Msg::Mode(mode));
+        assert_eq!(app.access_label(), "Read-only");
+        let edit = app
+            .menus(&[])
+            .into_iter()
+            .find(|m| m.title == "Edit")
+            .unwrap();
+        assert!(
+            edit.items
+                .iter()
+                .any(|(_, m)| matches!(m, Msg::EnableEditing))
+        );
+        assert!(!edit.items.iter().any(|(_, m)| matches!(m, Msg::NewNode)));
+        for message in [
+            Msg::NewNode,
+            Msg::NewEdge,
+            Msg::Delete,
+            Msg::Edit,
+            Msg::History(false),
+        ] {
+            assert!(app.handle(message).is_err());
+        }
+        assert!(app.form.is_none() && app.pending.is_none() && !app.edge_mode);
+    }
+}
+
+#[test]
+fn document_and_workspace_access_agree_across_views() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("walkthrough.graphjson");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../demos/jsongraph/01-constellation/00-start-here.graphjson"),
+        &path,
+    )
+    .unwrap();
+    let mut app = App::boot(false);
+    app.open_at_startup(&path, false);
+    check_read_only(&mut app);
+    assert!(app.save_graph(&path, Format::Native, true, false).is_err());
+    let id = app.visible.nodes[0].id.clone();
+    send(&mut app, Msg::Pick(false, id.clone()));
+    run_message(&mut app, Msg::EnableEditing);
+    assert_eq!(app.access_label(), "Writable");
+    assert_eq!(app.selected, Some((false, id)));
+    for mode in [Mode::Plan, Mode::Spatial, Mode::Data] {
+        send(&mut app, Msg::Mode(mode));
+        send(&mut app, Msg::Edit);
+        send(&mut app, Msg::Cancel);
+        send(&mut app, Msg::NewNode);
+        send(&mut app, Msg::Apply);
+    }
+    run_message(&mut app, Msg::Save);
+    let ws = dir.path().join("views.constellation.json");
+    app.save_ws(&ws).unwrap();
+    for p in [path, ws] {
+        for writable in [false, true] {
+            run_message(
+                &mut app,
+                Msg::Selected(if writable { Op::OpenWrite } else { Op::Open }, p.clone()),
+            );
+            assert_eq!(app.writable(), writable);
+            assert_eq!(app.doc.graph().nodes.len(), 21);
+        }
+    }
+}
+
+#[cfg(feature = "database")]
+#[test]
+fn writable_workspace_and_edits_outside_the_initial_database_sample() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("demo.grafeo");
+    std::fs::copy(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../demos/grafeo/01-constellation.grafeo"),
+        &path,
+    )
+    .unwrap();
+    let ws = dir.path().join("views.constellation.json");
+    let mut app = App::boot(false);
+    run_message(&mut app, Msg::Selected(Op::Open, path.clone()));
+    check_read_only(&mut app);
+    let initial = app.visible.nodes[100].id.clone();
+    send(&mut app, Msg::Pick(false, initial.clone()));
+    app.save_ws(&ws).unwrap();
+    run_message(&mut app, Msg::EnableEditing);
+    assert_eq!(app.selected, Some((false, initial.clone())));
+    assert_eq!(app.views[app.active].mode, Mode::Data);
+    assert!(app.db.as_ref().unwrap().writable && app.writable());
+    assert_eq!(app.ws.as_ref().unwrap().0, ws);
+    drop(app);
+    let mut app = App::boot(false);
+    app.open_at_startup(&ws, true);
+    assert_eq!(app.access_label(), "Writable");
+    assert!(app.db.as_ref().unwrap().writable);
+    send(&mut app, Msg::Confirm);
+    send(&mut app, Msg::Mode(Mode::Plan));
+    assert_eq!(app.visible.nodes.len(), 200);
+    send(&mut app, Msg::NewNode);
+    run_message(&mut app, Msg::Apply);
+    let node = app.selected.clone().expect("new node stays selected").1;
+    assert!(app.visible.node(&node).is_some());
+    assert_eq!(app.visible.nodes.len(), 200);
+    send(&mut app, Msg::Mode(Mode::Spatial));
+    send(&mut app, Msg::Edit);
+    send(&mut app, Msg::Field(0, r#"["AccessCheck"]"#.into()));
+    run_message(&mut app, Msg::Apply);
+    assert_eq!(app.visible.node(&node).unwrap().labels, ["AccessCheck"]);
+    send(&mut app, Msg::NewNode);
+    run_message(&mut app, Msg::Apply);
+    assert!(app.visible.node(&node).is_some());
+    send(&mut app, Msg::NewEdge);
+    send(&mut app, Msg::Pick(false, initial));
+    send(&mut app, Msg::Pick(false, node.clone()));
+    run_message(&mut app, Msg::Apply);
+    let (is_edge, edge) = app.selected.clone().expect("new edge stays selected");
+    assert!(is_edge && app.visible.edges.iter().any(|e| e.id == edge));
+    drop(app);
+    let db = constellation_grafeo::Database::open(&path, false, false).unwrap();
+    let persisted = db.export().unwrap();
+    assert_eq!(persisted.nodes.len(), 601);
+    assert_eq!(persisted.node(&node).unwrap().labels, ["AccessCheck"]);
+    assert!(
+        persisted
+            .edges
+            .iter()
+            .any(|e| e.id == edge && e.target == node)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn denied_file_write_request_reports_the_reason_and_keeps_read_access() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    #[cfg(feature = "database")]
+    {
+        let db_path = dir.path().join("protected.grafeo");
+        std::fs::copy(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../demos/grafeo/01-constellation.grafeo"),
+            &db_path,
+        )
+        .unwrap();
+        std::fs::set_permissions(&db_path, std::fs::Permissions::from_mode(0o444)).unwrap();
+        if std::fs::OpenOptions::new()
+            .write(true)
+            .open(&db_path)
+            .is_err()
+        {
+            let mut app = App::boot(false);
+            app.open_at_startup(&db_path, true);
+            assert_eq!(app.access_label(), "Read-only", "{}", app.status);
+            assert!(app.database() && !app.db.as_ref().unwrap().writable);
+            assert!(app.status.contains("Could not enable editing"));
+        }
+    }
+    let path = dir.path().join("protected.graphjson");
+    std::fs::write(
+        &path,
+        include_bytes!("../../../../fixtures/architecture.graphjson"),
+    )
+    .unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+    if std::fs::OpenOptions::new().write(true).open(&path).is_ok() {
+        return; // A privileged test process can still write this file.
+    }
+    let mut app = App::boot(false);
+    run_message(&mut app, Msg::Selected(Op::OpenWrite, path.clone()));
+    assert_eq!(app.access_label(), "Read-only");
+    assert!(app.status.contains("Cannot open") && app.status.contains("protected.graphjson"));
+    assert!(app.handle(Msg::EnableEditing).is_err());
+    assert!(!app.writable());
+    let copy = dir.path().join("copy.graphjson");
+    run_message(&mut app, Msg::Selected(Op::SaveAs, copy.clone()));
+    assert_eq!(app.access_label(), "Writable");
+    assert_eq!(app.path, Some(copy));
 }

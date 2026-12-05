@@ -20,7 +20,8 @@ impl App {
         let mut file = Menu::new("File");
         file.add("New Window", Msg::NewWindow);
         file.add("New Graph", Msg::File(Op::New));
-        file.add("Open…", Msg::File(Op::Open));
+        file.add("Open Read-only…", Msg::File(Op::Open));
+        file.add("Open for Editing…", Msg::File(Op::OpenWrite));
         for path in &self.recent {
             file.add(
                 format!(
@@ -33,7 +34,6 @@ impl App {
         #[cfg(feature = "database")]
         {
             file.add("Create Database…", Msg::File(Op::CreateDb));
-            file.add("Open Database Writable…", Msg::File(Op::OpenWrite));
         }
         if !self.welcome {
             if !self.database() {
@@ -74,6 +74,9 @@ impl App {
                 if self.selected.is_some() || !self.multi.is_empty() {
                     edit.add("Delete Selection…", Msg::Delete);
                 }
+            }
+            if self.read_only {
+                edit.add("Enable Editing", Msg::EnableEditing);
             }
             edit.add("Select All Visible", Msg::SelectAll);
             edit.add("Find in Explorer", Msg::SearchFocus);

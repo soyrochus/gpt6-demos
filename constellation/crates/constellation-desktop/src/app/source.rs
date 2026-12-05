@@ -2,6 +2,9 @@ use super::*;
 #[derive(Clone)]
 pub struct Loaded {
     graph: Graph,
+    read_only: bool,
+    #[cfg(feature = "database")]
+    keep_view: bool,
     notice: Option<String>,
     path: PathBuf,
     format: Format,
@@ -32,6 +35,9 @@ impl Loaded {
     fn read(path: &Path, writable: bool, create: bool) -> Result<Self> {
         let mut loaded = Self {
             graph: Graph::default(),
+            read_only: !writable,
+            #[cfg(feature = "database")]
+            keep_view: false,
             notice: None,
             path: path.into(),
             format: Format::Native,
@@ -75,7 +81,12 @@ impl Loaded {
                         .is_some_and(|s| s.eq_ignore_ascii_case("grafeo")),
                     "expected a Grafeo database path"
                 );
-                let mut db = Self::read(&loaded.path, false, false)?;
+                #[cfg(feature = "database")]
+                ensure!(
+                    database_fingerprint(&loaded.path)? == ws.source.fingerprint,
+                    "database identity changed"
+                );
+                let mut db = Self::read(&loaded.path, writable, false)?;
                 ensure!(
                     db.fingerprint == Some(ws.source.fingerprint),
                     "database identity changed"
@@ -95,12 +106,58 @@ impl Loaded {
         };
         loaded.fingerprint = Some(fmt::hash(&bytes));
         (loaded.graph, loaded.format) = fmt::decode(&bytes)?;
+        if writable {
+            check_file_write_access(&loaded.path)?;
+        }
         Ok(loaded)
     }
+
+    fn requested(path: &Path, writable: bool, create: bool) -> Result<Self> {
+        match Self::read(path, writable, create) {
+            Err(error) if writable && !create => {
+                let mut loaded = Self::read(path, false, false)
+                    .context(format!("Open for editing failed: {error:#}"))?;
+                loaded.notice = Some(format!(
+                    "Opened read-only. Could not enable editing: {error:#}"
+                ));
+                Ok(loaded)
+            }
+            result => result,
+        }
+    }
+}
+
+fn check_file_write_access(path: &Path) -> Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .open(path)
+        .with_context(|| format!("Cannot open {} for writing", path.display()))?;
+    Ok(())
 }
 impl App {
     pub(super) fn open(&mut self, path: &Path, writable: bool, create: bool) -> Result<()> {
-        self.accept(Loaded::read(path, writable, create)?)
+        self.accept(Loaded::requested(path, writable, create)?)
+    }
+    pub(super) fn enable_editing(&mut self) -> Result<Task<Msg>> {
+        ensure!(!self.welcome, "Open a source first");
+        if !self.read_only {
+            return Ok(Task::none());
+        }
+        let path = self.path.clone().context("No source is open")?;
+        #[cfg(feature = "database")]
+        if self.database() {
+            let identity =
+                database_fingerprint(&path).context("Editing requires a v3 Grafeo database")?;
+            ensure!(
+                self.fingerprint == Some(identity),
+                "Database identity changed. Reopen the source before editing."
+            );
+            return Ok(self.load_task(path, true, false));
+        }
+        check_file_write_access(&path)?;
+        self.read_only = false;
+        self.status = "Editing enabled".into();
+        Ok(Task::none())
     }
     pub(super) fn load_task(&mut self, path: PathBuf, writable: bool, create: bool) -> Task<Msg> {
         #[cfg(feature = "database")]
@@ -111,8 +168,9 @@ impl App {
                 .ok()
                 .zip(self.path.as_ref().and_then(|p| p.canonicalize().ok()))
                 .is_some_and(|(new, old)| new == old);
-        #[cfg(not(feature = "database"))]
-        let reopen = false;
+        #[cfg(feature = "database")]
+        let prior = (reopen && self.read_only && writable)
+            .then(|| (self.fingerprint, self.doc.graph().clone()));
         #[cfg(feature = "database")]
         if reopen && let Some(db) = self.db.take() {
             if let Err(e) = db.close() {
@@ -128,18 +186,18 @@ impl App {
         self.status = "Opening source…".into();
         Task::perform(
             async move {
-                let loaded = Loaded::read(&path, writable, create).or_else(|e| {
-                    if reopen && writable {
-                        let mut db = Loaded::read(&path, false, false).context(format!(
-                            "Writable reopen failed: {e:#}. Read-only reopen also failed"
-                        ))?;
-                        db.notice = Some(format!(
-                            "Writable reopen failed: {e:#}. Database reopened read-only."
-                        ));
-                        Ok(db)
-                    } else {
-                        Err(e)
+                let loaded = Loaded::requested(&path, writable, create);
+                #[cfg(feature = "database")]
+                let loaded = loaded.and_then(|mut source| {
+                    if let Some((identity, graph)) = prior
+                        && identity.is_some()
+                        && identity == source.fingerprint
+                        && let Some(db) = &source.database
+                    {
+                        source.graph = db.refresh_projection(&graph, None)?;
+                        source.keep_view = true;
                     }
+                    Ok(source)
                 });
                 loaded.map(Arc::new).map_err(|e| format!("{e:#}"))
             },
@@ -147,12 +205,33 @@ impl App {
         )
     }
     pub(super) fn accept(&mut self, loaded: Loaded) -> Result<()> {
+        #[cfg(feature = "database")]
+        if loaded.keep_view {
+            self.db = loaded.database;
+            self.read_only = loaded.read_only;
+            self.welcome = false;
+            self.stale = false;
+            if self.doc.graph() != &loaded.graph {
+                let selection = self.selected.take();
+                self.replace_projection(loaded.graph, self.scope)?;
+                self.selected = selection.filter(|(edge, id)| {
+                    if *edge {
+                        self.visible.edges.iter().any(|e| &e.id == id)
+                    } else {
+                        self.visible.node(id).is_some()
+                    }
+                });
+            }
+            self.status = loaded.notice.unwrap_or_else(|| "Editing enabled".into());
+            return Ok(());
+        }
         self.reset(
             Document::new(loaded.graph)?,
             Some(loaded.path),
             loaded.format,
             loaded.fingerprint,
         )?;
+        self.read_only = loaded.read_only;
         #[cfg(feature = "database")]
         {
             self.db = loaded.database;

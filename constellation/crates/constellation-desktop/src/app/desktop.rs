@@ -1,5 +1,5 @@
 //! One controller per native window. Worker and picker replies retain their originating ID.
-use super::{App, Msg, Op, Pending, dialogs, style};
+use super::{App, Msg, Op, dialogs, style};
 use iced::{Element, Size, Subscription, Task, Theme, widget::Space, window};
 #[cfg(not(target_os = "macos"))]
 use iced::{
@@ -37,11 +37,17 @@ struct OpenMenu {
     from_hover: bool,
 }
 
+struct Opening {
+    path: PathBuf,
+    read_only: bool,
+    enable_on_load: bool,
+}
+
 #[derive(Default)]
 pub struct Desktop {
     windows: BTreeMap<window::Id, App>,
     picking: BTreeSet<window::Id>,
-    opening: BTreeMap<window::Id, PathBuf>,
+    opening: BTreeMap<window::Id, Opening>,
     menu: Option<OpenMenu>,
     #[cfg(target_os = "macos")]
     native: mac_menu::Native,
@@ -74,7 +80,7 @@ impl Desktop {
         (id, open.map(|_| Event::Opened))
     }
     fn blank(&mut self) -> (window::Id, Task<Event>) {
-        let mut a = App::boot(None, false);
+        let mut a = App::boot(false);
         a.load_preferences();
         self.add(a, Size::new(1280., 820.))
     }
@@ -131,35 +137,27 @@ impl Desktop {
     fn open_path(&mut self, origin: window::Id, op: Op, path: PathBuf) -> Task<Event> {
         let key = identity(&path);
         if !matches!(op, Op::CreateDb) {
-            let existing = self
-                .opening
-                .iter()
-                .find(|(_, p)| **p == key)
-                .map(|(id, _)| *id)
-                .or_else(|| {
-                    self.windows
-                        .iter()
-                        .find(|(_, a)| {
-                            a.path.as_deref().is_some_and(|p| identity(p) == key)
-                                || a.ws.as_ref().is_some_and(|(p, _)| identity(p) == key)
-                        })
-                        .map(|(id, _)| *id)
-                });
-            if let Some(id) = existing {
-                let app = self.windows.get_mut(&id).expect("live document");
-                if matches!(op, Op::OpenWrite) && app.database() && !app.writable() && !app.busy {
-                    if app.dirty() {
-                        app.pending = Some((
-                            "Reopen this database writable and discard unsaved view changes?"
-                                .into(),
-                            Pending::ReopenWritable(path),
-                        ));
-                    } else {
-                        return Self::activate(id)
-                            .chain(self.dispatch(id, Msg::Selected(op, path)));
-                    }
+            if let Some((id, opening)) =
+                self.opening.iter_mut().find(|(_, entry)| entry.path == key)
+            {
+                if opening.read_only && matches!(op, Op::OpenWrite) {
+                    opening.enable_on_load = true;
                 }
-                return Self::activate(id);
+                return Self::activate(*id);
+            }
+            if let Some((&id, app)) = self.windows.iter().find(|(_, a)| {
+                a.path.as_deref().is_some_and(|p| identity(p) == key)
+                    || a.ws.as_ref().is_some_and(|(p, _)| identity(p) == key)
+            }) {
+                let focus = Self::activate(id);
+                if matches!(op, Op::OpenWrite) && app.read_only {
+                    return focus.chain(self.dispatch(id, Msg::EnableEditing));
+                }
+                if matches!(op, Op::Open) && app.writable() {
+                    self.windows.get_mut(&id).expect("live document").status =
+                        "Already open for editing in this window".into();
+                }
+                return focus;
             }
         }
         let (id, open) = if self
@@ -171,7 +169,14 @@ impl Desktop {
         } else {
             self.blank()
         };
-        self.opening.insert(id, key);
+        self.opening.insert(
+            id,
+            Opening {
+                path: key,
+                read_only: matches!(op, Op::Open),
+                enable_on_load: false,
+            },
+        );
         Task::batch([open, self.dispatch(id, Msg::Selected(op, path))])
     }
     pub fn update(&mut self, event: Event) -> Task<Event> {
@@ -273,9 +278,14 @@ impl Desktop {
                         Self::activate(other)
                     }
                     Msg::FocusWindow(_) => Task::none(),
-                    Msg::Loaded(_) => {
-                        self.opening.remove(&id);
-                        self.dispatch(id, msg)
+                    Msg::Loaded(ref result) => {
+                        let enable = self.opening.remove(&id).is_some_and(|op| op.enable_on_load)
+                            && result.is_ok();
+                        let task = self.dispatch(id, msg);
+                        if enable {
+                            return task.chain(self.dispatch(id, Msg::EnableEditing));
+                        }
+                        task
                     }
                     _ if self.picking.contains(&id) && !msg.is_worker_event() => Task::none(),
                     _ if app.pending.is_some()
@@ -450,10 +460,11 @@ impl Desktop {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::app::Pending;
 
     #[test]
     fn picker_cancellation_and_close_are_local_to_the_document() {
-        let (mut desktop, _) = Desktop::boot(App::boot(None, true), Size::new(1024., 768.));
+        let (mut desktop, _) = Desktop::boot(App::boot(true), Size::new(1024., 768.));
         let first = *desktop.windows.keys().next().unwrap();
         let _ = desktop.route(Event::Document(first, Msg::NewNode));
         let _ = desktop.route(Event::Document(first, Msg::Apply));
@@ -483,16 +494,22 @@ mod tests {
     fn opening_an_existing_or_loading_source_reuses_its_window() {
         let fixture =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/architecture.graphjson");
-        let (mut desktop, _) =
-            Desktop::boot(App::boot(Some(&fixture), false), Size::new(1024., 768.));
+        let mut app = App::boot(false);
+        app.open_at_startup(&fixture, false);
+        let (mut desktop, _) = Desktop::boot(app, Size::new(1024., 768.));
         let first = *desktop.windows.keys().next().unwrap();
         let (blank, _) = desktop.blank();
         let _ = desktop.open_path(blank, Op::Open, identity(&fixture));
         assert_eq!(desktop.windows.len(), 2);
         assert!(desktop.windows[&blank].welcome);
+        let _ = desktop.open_path(blank, Op::OpenWrite, identity(&fixture));
+        assert!(desktop.windows[&first].writable());
+        let _ = desktop.open_path(blank, Op::Open, identity(&fixture));
+        assert!(desktop.windows[&first].writable());
         let second = fixture.with_file_name("mixed-values.graphjson");
         let _ = desktop.open_path(blank, Op::Open, second.clone());
-        let _ = desktop.open_path(first, Op::Open, second);
+        let _ = desktop.open_path(first, Op::OpenWrite, second);
+        assert!(desktop.opening[&blank].enable_on_load);
         assert_eq!(desktop.windows.len(), 2);
         assert_eq!(desktop.opening.len(), 1);
         assert!(desktop.windows[&blank].busy);

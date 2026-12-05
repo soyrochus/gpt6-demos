@@ -5,13 +5,16 @@ use std::path::PathBuf;
 
 pub(super) fn choose(id: window::Id, op: Op, source: Option<PathBuf>) -> Task<Option<PathBuf>> {
     let (title, extensions, suggested, open): (&str, &[&str], &str, bool) = match op {
-        Op::Open => (
-            "Open graph, database or workspace",
+        Op::Open | Op::OpenWrite => (
+            if matches!(op, Op::OpenWrite) {
+                "Open for editing"
+            } else {
+                "Open read-only"
+            },
             &["graphjson", "json", "graphml", "grafeo"],
             "",
             true,
         ),
-        Op::OpenWrite => ("Open writable database", &["grafeo"], "", true),
         Op::CreateDb => (
             "Create Grafeo database",
             &["grafeo"],
