@@ -1,0 +1,19 @@
+[Unit]
+Description=TinCanClub rendezvous
+After=network.target
+
+[Service]
+ExecStart=/usr/local/bin/tincanclub-rendezvous
+Environment=TCC_LISTEN=127.0.0.1:8787
+Restart=on-failure
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

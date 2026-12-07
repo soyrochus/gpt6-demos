@@ -1,0 +1,27 @@
+[workspace]
+resolver = "3"
+members = ["protocol", "core", "rendezvous", "desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1"
+base64 = "0.22"
+bytes = "1"
+ed25519-dalek = "2"
+futures-util = { version = "0.3", features = ["sink"] }
+hex = "0.4"
+rand = "0.8"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["full"] }
+tincanclub-protocol = { path = "protocol" }
+tincanclub-core = { path = "core" }
+
+[profile.dev]
+debug = 0

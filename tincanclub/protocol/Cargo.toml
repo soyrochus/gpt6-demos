@@ -1,0 +1,19 @@
+[package]
+name = "tincanclub-protocol"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+base64.workspace = true
+chacha20poly1305 = "0.10"
+ed25519-dalek.workspace = true
+hex.workspace = true
+hkdf = "0.12"
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+url = "2"

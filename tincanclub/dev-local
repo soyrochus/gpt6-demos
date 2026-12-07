@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+"""Run two native TinCanClub clients and a private loopback rendezvous."""
+import argparse
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parent
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--manual", action="store_true", help="start separate profiles for manual invitation exchange")
+    parser.add_argument("--port", type=int, default=8787)
+    parser.add_argument("--profiles", type=Path, help="directory for the two persistent local profiles")
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("choose a port between 1 and 65535")
+    data = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
+    profiles = args.profiles or data / "tincanclub-dev" / ("manual" if args.manual else "paired")
+    env = dict(os.environ)
+    origin = f"http://127.0.0.1:{args.port}"
+    env.update(TCC_LISTEN=f"127.0.0.1:{args.port}", TCC_ORIGIN=origin)
+    subprocess.run(["cargo", "build", "--offline", "--locked", "--workspace"], cwd=ROOT, check=True)
+    metadata = subprocess.check_output(["cargo", "metadata", "--offline", "--no-deps", "--format-version=1"], cwd=ROOT)
+    bins = Path(json.loads(metadata)["target_directory"]) / "debug"
+    children = []
+
+    def stop(_signum, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    try:
+        server = subprocess.Popen([bins / "tincanclub-rendezvous"], env=env)
+        children.append(server)
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            if server.poll() is not None:
+                raise RuntimeError("Rendezvous could not start. Try another --port.")
+            try:
+                with socket.create_connection(("127.0.0.1", args.port), 0.25) as conn:
+                    conn.sendall(b"GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n")
+                    if b"200 OK" in conn.recv(128):
+                        break
+            except OSError:
+                pass
+            time.sleep(0.05)
+        else:
+            raise RuntimeError("Local rendezvous did not become healthy.")
+        setup = [bins / "tcc-local-pair", profiles, origin]
+        if args.manual:
+            setup.append("--manual")
+        subprocess.run(setup, check=True, env=env)
+        clients = []
+        for name in ("Studio", "Home"):
+            client_env = dict(env, TCC_LABEL=name, TCC_PROFILE=str(profiles / name.lower()))
+            client = subprocess.Popen([bins / "tincanclub-desktop", "--local"], env=client_env)
+            children.append(client)
+            clients.append(client)
+        print(f"Local rendezvous {origin}\nProfiles {profiles}\nClose both windows or press Ctrl+C to stop.", flush=True)
+        while any(proc.poll() is None for proc in clients):
+            if server.poll() is not None:
+                raise RuntimeError("Local rendezvous stopped.")
+            time.sleep(0.2)
+        return int(any(client.returncode for client in clients))
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        for proc in reversed(children):
+            if proc.poll() is None:
+                proc.terminate()
+        for proc in children:
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

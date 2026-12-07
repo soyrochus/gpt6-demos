@@ -1,0 +1,24 @@
+name: TinCanClub
+on:
+  push:
+    paths: ['tincanclub/**', '.github/workflows/tincanclub.yml']
+  pull_request:
+    paths: ['tincanclub/**', '.github/workflows/tincanclub.yml']
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: tincanclub
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - run: rustup toolchain install 1.100.0 --profile minimal --component rustfmt --component clippy
+      - run: rustup override set 1.100.0
+      - run: sudo apt-get update && sudo apt-get install -y pkg-config libdbus-1-dev libwayland-dev libxkbcommon-dev
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --workspace

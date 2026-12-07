@@ -1,0 +1,6 @@
+# Substitute the operator's HTTPS origin. Access logging is disabled by default.
+meet.example.invalid {
+    @rendezvous path /healthz /v1/ws
+    reverse_proxy @rendezvous 127.0.0.1:8787
+    respond 404
+}
