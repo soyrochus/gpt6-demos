@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TinCanClub · Desktop client mockup</title>
+<style>
+:root{color-scheme:light;--ink:#221c2d;--mute:#665e73;--quiet:#796e84;--edge:#e5dfec;--paper:#fbf9fd;--white:#fff;--purple:#5631a6;--purple2:#ebe1ff;--lime:#dbf784;--green:#25491b;--dark:#231932;--mono:"Ubuntu Mono",monospace;font:15px/1.5 Ubuntu,"Ubuntu Sans",system-ui,sans-serif}
+*,*::before,*::after{box-sizing:border-box}body{margin:0;color:var(--ink);background:#e8e1ef}button,input,textarea,select{font:inherit}button{color:inherit;cursor:pointer}button:disabled,textarea:disabled{cursor:not-allowed}button:focus-visible,textarea:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #9160e8;outline-offset:3px}button:hover:not(:disabled){filter:brightness(.96)}svg{display:block}.icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}.sr{position:absolute;inset:0 auto auto 0;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}h1,h2,h3,p{margin:0}button{border:0}a{color:inherit}
+.window{width:min(1440px,100%);height:100dvh;min-height:665px;margin:auto;background:var(--paper);display:grid;grid-template-columns:256px minmax(0,1fr) 302px;grid-template-rows:49px minmax(0,1fr);overflow:hidden;box-shadow:0 12px 90px #31284424}
+.titlebar{grid-column:1/-1;background:#f6f1fa;border-bottom:1px solid var(--edge);display:flex;align-items:center;justify-content:space-between;padding:0 22px;gap:12px}.appname{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:-.01em}.appname .icon{width:23px;height:20px;color:var(--purple)}.demo{display:flex;align-items:center;gap:8px;font-size:11px;font-weight:700;color:#544465;letter-spacing:.065em;text-transform:uppercase}.demo i{width:6px;height:6px;background:#a675ec;border-radius:50%}.version{font:12px var(--mono);letter-spacing:0;text-transform:none;color:var(--mute)}
+.left{grid-column:1;grid-row:2;min-height:0;background:var(--dark);color:white;padding:25px 16px 15px;display:flex;flex-direction:column;gap:21px}.local{padding:10px 8px 18px;display:flex;gap:11px;align-items:center;border-bottom:1px solid #ffffff1f}.av{display:grid;place-items:center;flex:none;width:39px;height:39px;border-radius:14px;background:#dfcafa;color:#462581;font-weight:700;font-size:14px}.local .av{background:var(--lime);color:#333c21;border-radius:13px}.local .av .icon{width:22px;height:22px}.local strong,.channels strong{display:block;font-size:14px;line-height:1.2}.local small,.channels small{font-size:11px;color:#c7bad6;display:block;margin-top:5px}.side-eyebrow{display:flex;justify-content:space-between;align-items:center;margin:0 8px 8px;font:700 10px Ubuntu,sans-serif;letter-spacing:.105em;text-transform:uppercase;color:#cfbfde}.side-eyebrow .mini{background:#ffffff16;color:white;border:1px solid #ffffff26;border-radius:8px;padding:5px}.side-eyebrow .icon{width:15px;height:15px}.channels{display:grid;gap:6px}.location{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:transparent;color:#fff;border-radius:13px;padding:10px 8px;border:1px solid transparent}.location[aria-pressed=true]{background:#432f5b;border-color:#604576}.location .av{width:34px;height:34px;border-radius:11px}.location .label{min-width:0;flex:1}.location .label strong,.location .label small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.location .av.coral{background:#ffd8bd;color:#6e3c2d}.location .av.blue{background:#c9d4ff;color:#34396d}.signal{width:8px;height:8px;display:inline-block;border-radius:50%;background:#a99bb8;flex:none}.signal.live{background:#bfed62;box-shadow:0 0 0 3px #8eac3b30}.signal.warn{background:#ffc685}
+.sidefoot{margin-top:auto;display:grid;gap:10px;padding:0 5px}.sidefoot button{background:transparent;color:#e8ddf1;padding:9px 5px;display:flex;gap:9px;align-items:center;text-align:left;border-radius:9px}.sidefoot button:hover{background:#ffffff14}.sidefoot .icon{width:17px;height:17px}.aside-note{color:#c6b7d2;border-top:1px solid #ffffff20;padding-top:12px;font-size:11px;line-height:1.4}
+.chat{grid-column:2;grid-row:2;min-width:0;min-height:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:#fcfafe}.head{padding:19px 25px;background:#fff;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:12px}.head .av{width:45px;height:45px;border-radius:15px;font-size:19px}.head h1{font-size:23px;line-height:1.17;letter-spacing:-.035em}.sub{color:var(--mute);font-size:12px;margin-top:3px}.head-actions{margin-left:auto;display:flex;gap:7px;align-items:center}.badge{display:inline-flex;align-items:center;gap:7px;border-radius:50px;padding:5px 10px;font-size:11px;font-weight:700;white-space:nowrap;color:#423254;background:#eee7f5}.badge.live{color:#264215;background:#e6f4cf}.badge.warn{color:#69421f;background:#ffeacf}.badge .signal{width:7px;height:7px;box-shadow:none}.badge.live .signal{background:#487524}.badge.warn .signal{background:#9e5e24}.icon-btn{display:grid;place-items:center;background:transparent;border:1px solid var(--edge);border-radius:11px;padding:7px;color:var(--purple);min-width:36px;min-height:36px}
+.timeline{overflow:auto;padding:17px 25px;scrollbar-color:#d5c7e1 transparent}.stream{max-width:730px;margin:0 auto;display:grid;gap:12px}.day{display:flex;align-items:center;gap:14px;text-align:center;color:#75677f;font-size:11px;font-weight:700;margin:0 0 5px}.day:before,.day:after{content:"";height:1px;background:var(--edge);flex:1}.msg{display:flex;align-items:flex-start;gap:9px;width:100%}.msg.mine{justify-content:flex-end}.msg .av{width:26px;height:26px;border-radius:9px;font-size:11px}.msg-body{max-width:min(86%,455px);min-width:0}.meta{display:flex;gap:8px;align-items:baseline;color:#75677f;font-size:11px;margin:0 2px 4px;line-height:1.1}.meta strong{color:#493756}.mine .meta{justify-content:flex-end}.bubble{padding:8px 12px;border:1px solid var(--edge);background:#fff;border-radius:3px 14px 14px 14px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.42;font-size:14px}.mine .bubble{background:#eee3ff;border-color:#e4d7f7;border-radius:14px 3px 14px 14px}.receipt{color:#5d4b75;font-size:10px;margin:4px 2px 0;text-align:right}.file{width:min(375px,100%);min-width:240px;background:#fff;border:1px solid var(--edge);border-radius:14px;padding:10px}.file-top{display:flex;align-items:center;gap:9px}.file .doc{background:#efe5ff;color:var(--purple);width:36px;height:36px;display:grid;place-items:center;border-radius:10px;flex:none}.file-name{min-width:0;flex:1}.file-name strong,.transfer-name{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.file-name small{display:block;color:var(--mute);font-size:11px}.file-state{display:inline-flex;align-items:center;gap:5px;padding:5px 7px;border-radius:7px;font-size:10px;font-weight:700;color:#5a4872;background:#f3eef8;white-space:nowrap}.file-state.good{color:#31501f;background:#e8f4d6}.file-state.bad{color:#742c28;background:#fce5e0}.file-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:8px}.file-actions button{padding:5px 9px;border-radius:7px;font-size:11px;font-weight:700;background:#f2ecf8;color:#4b3560}.file-actions button.primary{background:var(--purple);color:white}.progressline{height:5px;margin:9px 0 2px;border-radius:9px;background:#ece4f3;overflow:hidden}.progressline b{display:block;height:100%;background:#8c58db;border-radius:9px}.transfer.in .progressline b,.file.in .progressline b{background:#7d9d3e}
+.footer{padding:9px 25px 12px;border-top:1px solid var(--edge);background:#fff}.notice{font-size:12px;color:#664719;background:#fff1d8;padding:8px 10px;border-radius:8px;margin-bottom:8px}.compose{display:flex;gap:8px;align-items:flex-end;border:1px solid #ded5e7;padding:7px;border-radius:14px;background:#fdfbff}.compose textarea{resize:none;flex:1;min-width:0;height:37px;max-height:80px;padding:8px 3px;border:0;background:transparent;color:var(--ink);outline-offset:-1px}.compose .icon-btn{border:0;background:#f3ecfb}.send{display:inline-flex;gap:6px;align-items:center;justify-content:center;min-height:37px;background:var(--purple);color:#fff;font-size:13px;font-weight:700;padding:0 12px;border-radius:9px}.send:disabled,.compose button:disabled{opacity:.48}.send .icon{width:16px;height:16px}.footnote{display:flex;justify-content:space-between;gap:7px;color:var(--mute);font-size:10px;margin:7px 3px 0}
+.right{grid-column:3;grid-row:2;background:#f5f0f9;border-left:1px solid var(--edge);padding:17px 16px;overflow:auto;display:flex;flex-direction:column;gap:15px}.right h2{font-size:15px;letter-spacing:-.015em}.right h3{font-size:13px}.kicker{color:#645275;font-size:10px;letter-spacing:.10em;font-weight:700;text-transform:uppercase;margin-bottom:3px}.panel{background:#fff;border:1px solid var(--edge);border-radius:16px;overflow:hidden}.panel-body{padding:11px 12px}.line-art{display:block;width:100%;height:auto;background:#ede2fb;color:#56318a}.line-art.off{background:#eee9f1;color:#776882}.line-status{font-size:12px;font-weight:700;color:#463055}.line-status .signal{margin-right:6px}.line-copy{font-size:11px;color:var(--mute);margin-top:4px;line-height:1.35}.panel-row{display:flex;align-items:center;justify-content:space-between;gap:5px}.panel-row span.count{font:11px var(--mono);color:var(--mute);background:#f1e9fa;border-radius:6px;padding:2px 6px}.transfer{padding:9px 0 2px;margin-top:7px;border-top:1px solid #eee8f2}.transfer-row{display:flex;gap:7px;align-items:center}.transfer .icon{width:17px;height:17px;color:var(--purple)}.transfer.in .icon{color:#567527}.transfer-row .transfer-name{flex:1}.pct{font:11px var(--mono);color:var(--mute);white-space:nowrap}.transfer-caption{font-size:10px;color:var(--mute);margin-top:3px}.empty{font-size:12px;color:var(--mute);margin-top:7px}
+.lab{margin-top:auto;display:grid;gap:5px;border-top:1px solid #ded4e7;padding-top:11px}.lab label{font-size:11px;font-weight:700;color:#544463}.lab select{width:100%;border:1px solid #dcd0e6;border-radius:9px;background:white;color:#392950;padding:7px 6px;font-size:12px}.lab p{font-size:10px;color:var(--mute)}.mobile-rooms,.mobile-line{display:none}
+dialog{max-width:min(460px,calc(100% - 24px));width:100%;border:1px solid var(--edge);padding:0;border-radius:20px;color:var(--ink);background:#fff;box-shadow:0 18px 70px #21142c55}dialog::backdrop{background:#20142b85}.dialog-head{display:flex;align-items:center;justify-content:space-between;padding:16px 19px;border-bottom:1px solid var(--edge)}.dialog-head h2{font-size:19px;letter-spacing:-.03em}.dialog-body{padding:17px 19px;display:grid;gap:12px}.dialog-body p,.dialog-body li{font-size:13px;color:var(--mute)}.dialog-body ol{margin:0;padding-left:22px}.dialog-body code{font:13px var(--mono);background:#f1e9fb;color:#493371;padding:9px 10px;border-radius:9px;overflow-wrap:anywhere}.dialog-body input:not([type=checkbox]){width:100%;border:1px solid #cfc0dd;border-radius:8px;padding:7px}.dialog-body label{font-size:13px}.dialog-actions{display:flex;justify-content:flex-end;gap:9px}.soft{background:#f1e9fa;color:#4c3375;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px}
+@media(min-height:900px){.timeline{padding-top:25px}.stream{gap:17px}.head{padding-top:23px;padding-bottom:23px}.right{padding-top:23px;gap:19px}}
+@media(max-width:1090px){.window{grid-template-columns:210px minmax(0,1fr) 252px}.left{padding-inline:11px}.head,.timeline,.footer{padding-inline:16px}.right{padding-inline:11px}}
+@media(max-width:840px){.window{grid-template-columns:193px minmax(0,1fr)}.right{display:none}.mobile-line{display:grid}.head-actions .desktop-info{display:none}}
+@media(max-width:570px){.window{grid-template-columns:minmax(0,1fr);min-height:0;grid-template-rows:39px minmax(0,1fr)}.titlebar{padding:0 11px}.version{display:none}.left{display:none}.chat{grid-column:1}.mobile-rooms{display:grid}.head{padding:10px 9px;gap:7px}.head .av{display:none}.head h1{font-size:18px}.head .sub{font-size:10px}.head-actions{gap:5px}.head-actions .badge{font-size:10px;padding:4px 6px}.timeline{padding:12px 11px}.footer{padding:8px 9px}.footnote span:last-child{display:none}.file{width:100%;min-width:0}.msg-body{max-width:89%}.send span{display:none}}
+@media(prefers-reduced-motion:no-preference){.progressline b{transition:width .2s ease}}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="i-cans" viewBox="0 0 28 24"><path d="M8.2 12.4c3.4-3 7-3 10.7 0M3 5.5l6.5 2-1.6 8.3-7-2.2L3 5.5Zm16.3 2 6.7-2 2 8.1-7.1 2.2-1.6-8.3Z"/><path d="m2 10.2 6.7 2m11.4 0 6.8-2"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="9" r="4"/><path d="m11 12 8 8m-3-3 3-3m-1 5 2-2"/></symbol>
+<symbol id="i-clip" viewBox="0 0 24 24"><path d="m8 13 7-7a3 3 0 1 1 4 4L9 20a5 5 0 0 1-7-7l10-10m-7 13a1.5 1.5 0 0 0 2 0l8-8"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m3 4 18 8-18 8 4-8-4-8Zm4 8h14"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 13h6m-6 4h6"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5" fill="#231932"/><circle cx="15" cy="17" r="2.5" fill="#231932"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="M12 16V4m-5 5 5-5 5 5M4 18v3h16v-3"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+</svg>
+<div class="window">
+<header class="titlebar"><div class="appname"><svg class="icon" aria-hidden="true"><use href="#i-cans"/></svg>TinCanClub</div><div class="demo"><i></i>Interactive mockup <span class="version">· TCC/1</span></div></header>
+<aside class="left" aria-label="Locations">
+  <div class="local"><div class="av"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></div><div><strong>Home Workbench</strong><small>This location</small></div></div>
+  <div><div class="side-eyebrow"><span>Paired locations</span><button class="mini" id="pair" title="Pair a location" aria-label="Pair a location"><svg class="icon"><use href="#i-plus"/></svg></button></div><nav id="channels" class="channels" aria-label="Paired locations"></nav></div>
+  <div class="sidefoot"><button id="key"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>Location key</button><button id="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Connection settings</button><p class="aside-note">No people or accounts.<br>Names are labels on this device.</p></div>
+</aside>
+<main class="chat">
+  <header class="head"><button id="mobileRooms" class="icon-btn mobile-rooms" aria-label="Choose a location"><svg class="icon"><use href="#i-list"/></svg></button><div class="av" id="headAv" aria-hidden="true"></div><div><h1 id="heading"></h1><p class="sub">Private channel · paired location</p></div><div class="head-actions"><span class="badge" id="headState" role="status"></span><button class="icon-btn desktop-info" id="details" aria-label="Inspect connection" title="Inspect connection"><svg class="icon"><use href="#i-info"/></svg></button><button class="icon-btn mobile-line" id="mobileDetails" aria-label="Connection and demo scenarios"><svg class="icon"><use href="#i-info"/></svg></button></div></header>
+  <section class="timeline" id="timeline" aria-label="Conversation"><div class="stream" id="stream"></div></section>
+  <footer class="footer"><p id="notice" class="notice" role="status" hidden></p><form class="compose" id="composer"><button class="icon-btn" type="button" id="attach" aria-label="Offer a demo file" title="Offer a demo file"><svg class="icon"><use href="#i-clip"/></svg></button><label class="sr" for="draft">Message</label><textarea rows="1" id="draft" maxlength="4000" placeholder="Message this location…"></textarea><button type="submit" class="send" id="send"><span>Send</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form><div class="footnote"><span>History stays on this device</span><span>Enter to send · Shift + Enter for a new line</span></div></footer>
+</main>
+<aside class="right" aria-label="Connection and transfers">
+  <div><p class="kicker">Channel details</p><h2>The line</h2></div>
+  <section class="panel">
+    <svg class="line-art" id="wire" viewBox="0 0 268 103" role="img" aria-labelledby="wireTitle">
+      <title id="wireTitle">Two locations joined by a direct line</title>
+      <defs><pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#603a9523"/></pattern></defs><rect width="268" height="103" fill="url(#dots)"/>
+      <path d="M83 47c15 0 18-21 34-21h34c16 0 19 21 34 21" fill="none" stroke="#9580b0" stroke-dasharray="3 4" stroke-width="1.2"/><text x="134" y="21" text-anchor="middle" fill="#604c75" font-size="8" font-family="Ubuntu Mono,monospace">RENDEZVOUS</text>
+      <path id="wirePath" d="M70 53c24 25 103 25 128 0" fill="none" stroke="currentColor" stroke-width="2.8"/><circle cx="134" cy="71" r="8" fill="#e1f58f" stroke="#4e3964"/><path d="m131 71 2 2 4-4" fill="none" stroke="#394a1f" stroke-width="1.4" stroke-linecap="round"/>
+      <g transform="translate(43,38) rotate(-13,15,12)"><path d="M2 5h28v18c0 5-28 5-28 0z" fill="#c6a9f0" stroke="#4e3964" stroke-width="1.4"/><ellipse cx="16" cy="5" rx="14" ry="4" fill="#f3e8ff" stroke="#4e3964" stroke-width="1.4"/><path d="M5 15c7 3 15 3 22 0m-22 5c7 3 15 3 22 0" fill="none" stroke="#79589c" stroke-width="1.1"/></g>
+      <g transform="translate(193,38) rotate(13,15,12)"><path d="M2 5h28v18c0 5-28 5-28 0z" fill="#d9ed9b" stroke="#4e3964" stroke-width="1.4"/><ellipse cx="16" cy="5" rx="14" ry="4" fill="#f3fad8" stroke="#4e3964" stroke-width="1.4"/><path d="M5 15c7 3 15 3 22 0m-22 5c7 3 15 3 22 0" fill="none" stroke="#717f49" stroke-width="1.1"/></g>
+      <text x="59" y="88" text-anchor="middle" fill="#4d3a65" font-family="Ubuntu Mono,monospace" font-size="9">HERE</text><text x="209" y="88" text-anchor="middle" fill="#4d3a65" font-family="Ubuntu Mono,monospace" font-size="9">PEER</text>
+    </svg>
+    <div class="panel-body"><p id="lineStatus" class="line-status"></p><p id="lineCopy" class="line-copy"></p></div>
+  </section>
+  <section class="panel panel-body"><div class="panel-row"><h3>File transfers</h3><span class="count" id="count">0 active</span></div><div id="transfers"></div></section>
+  <div class="lab"><label for="scenario">Preview a state</label><select id="scenario"><option value="live">Connected · two-way transfer</option><option value="offer">Connected · incoming offer</option><option value="negotiating">Negotiating a connection</option><option value="offline">Peer offline</option><option value="blocked">Online · no direct path</option><option value="interrupted">Transfer interrupted</option></select><p>Simulated states. Nothing leaves this page.</p></div>
+</aside>
+</div>
+<dialog id="dialog" aria-labelledby="dialogTitle"><div class="dialog-head"><h2 id="dialogTitle"></h2><form method="dialog"><button class="icon-btn" aria-label="Close dialog"><svg class="icon"><use href="#i-close"/></svg></button></form></div><div id="dialogBody" class="dialog-body"></div></dialog>
+<p id="announce" class="sr" aria-live="polite"></p>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const locations=[
+ {id:"studio",name:"North Studio",sig:"NS",tone:"",state:"live"},
+ {id:"field",name:"Field Desk",sig:"FD",tone:"coral",state:"blocked"},
+ {id:"workshop",name:"Workshop",sig:"WK",tone:"blue",state:"offline"}
+];
+const descriptions={
+ live:["Connected direct","live","Encrypted peer to peer","Messages and files travel directly. Rendezvous carries connection setup only."],
+ offer:["Connected direct","live","Encrypted peer to peer","Incoming files wait for your approval."],
+ negotiating:["Negotiating","warn","Testing direct routes","Both locations are online. Chat and file transfers wait until the line is ready."],
+ offline:["Offline","","Peer is offline","Drafts stay here. Nothing is queued for offline delivery."],
+ blocked:["No direct path","warn","Peer online, direct path unavailable","A firewall or network may be blocking the path. TinCanClub will not use a relay."],
+ interrupted:["Disconnected","warn","Direct line interrupted","A local partial copy was discarded. If the receipt was lost, delivery is unconfirmed."]
+};
+let active="studio", states={}, records={}, drafts={}, next=0, pairStage=0;
+const icon=(name)=>'<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"></use></svg>';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const demoClock=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
+const file=(id,dir,name,size,status,progress,time="18:07")=>({type:"file",id,dir,name,size,status,progress,time});
+const chat=(dir,text,time,status)=>({type:"chat",dir,text,time,status});
+function sample(id,s){
+ const name=locations.find(x=>x.id===id).name;
+ if(id!=="studio"&& !["live","offer","interrupted"].includes(s)) return [chat("in",name+" is paired with this location.","17:55")];
+ const base=[chat("in","The line is up. Want the print proofs?","18:04"),chat("out","Yes, please. I’m sending the colour notes back.","18:05","Received"),file("saved","in","swatches.pdf","820 KB","saved",100,"18:06")];
+ if(s==="live")return [...base,file("inbound","in","print-proofs.zip","24.0 MB","receiving",64),file("outbound","out","colour-notes.pdf","6.8 MB","sending",32,"18:08")];
+ if(s==="offer")return [...base,file("offered","in","print-proofs.zip","24.0 MB","offer",0)];
+ if(s==="interrupted")return [...base,file("partial","in","print-proofs.zip","24.0 MB","failed",64),file("receipt-lost","out","colour-notes.pdf","6.8 MB","unconfirmed",100,"18:08")];
+ return base;
+}
+for(const x of locations){states[x.id]=x.state;records[x.id]=sample(x.id,x.state);drafts[x.id]="";}
+const loc=()=>locations.find(x=>x.id===active);
+const online=()=>["live","offer"].includes(states[active]);
+const busy=(channel,dir)=>records[channel].some(x=>x.type==="file"&&x.dir===dir&&["receiving","sending","waiting"].includes(x.status));
+function announce(text){$("announce").textContent=text;}
+function paintChannels(){
+ $("channels").innerHTML=locations.map(x=>'<button class="location" data-location="'+x.id+'" aria-pressed="'+(x.id===active)+'"><span class="av '+x.tone+'">'+x.sig+'</span><span class="label"><strong>'+esc(x.name)+'</strong><small>'+esc(descriptions[states[x.id]][0])+'</small></span><i class="signal '+descriptions[states[x.id]][1]+'" aria-hidden="true"></i></button>').join("");
+}
+const statesLabel={receiving:"Receiving",sending:"Sending",saved:"Saved & verified",received:"Received",offer:"Needs approval",waiting:"Awaiting acceptance",failed:"Interrupted",cancelled:"Cancelled",rejected:"Declined",unconfirmed:"Unconfirmed"};
+const canCancel=s=>["sending","receiving","waiting"].includes(s);
+function fileMarkup(m){
+ const good=["saved","received"].includes(m.status),bad=["failed","cancelled","rejected","unconfirmed"].includes(m.status);
+ const actions=m.status==="offer"&&online()?'<button data-action="decline" data-file="'+m.id+'">Decline</button><button class="primary" data-action="save" data-file="'+m.id+'" '+(busy(active,"in")?"disabled":"")+'>Save as…</button>':canCancel(m.status)?'<button data-action="cancel" data-file="'+m.id+'">Cancel</button>':"";
+ const bar=canCancel(m.status)&&m.status!=="waiting"?'<div class="progressline" role="progressbar" aria-label="'+esc(m.name)+'" aria-valuenow="'+m.progress+'" aria-valuemin="0" aria-valuemax="100"><b style="width:'+m.progress+'%"></b></div>':"";
+ return '<div class="file '+(m.dir==="in"?"in":"")+'"><div class="file-top"><div class="doc">'+icon("file")+'</div><div class="file-name"><strong title="'+esc(m.name)+'">'+esc(m.name)+'</strong><small>'+esc(m.size)+(bar?' · '+m.progress+'%':'')+'</small></div><span class="file-state '+(good?"good":bad?"bad":"")+'">'+statesLabel[m.status]+'</span></div>'+bar+(actions?'<div class="file-actions">'+actions+'</div>':'')+'</div>';
+}
+function paintStream(toEnd=false){
+ const timeline=$("timeline"), old=timeline.scrollTop;
+ const x=loc();
+ $("stream").innerHTML='<div class="day">Today · Local conversation</div>'+records[active].map(m=>{
+  const own=m.dir==="out";
+  return '<article class="msg '+(own?"mine":"")+'">'+(own?'':'<span class="av" aria-hidden="true">'+x.sig+'</span>')+'<div class="msg-body"><div class="meta"><strong>'+(own?"This location":esc(x.name))+'</strong><time>'+esc(m.time)+'</time></div>'
+    +(m.type==="file"?fileMarkup(m):'<p class="bubble">'+esc(m.text)+'</p>'+(own?'<p class="receipt">'+esc(m.status||"Unconfirmed")+'</p>':""))+'</div></article>';
+ }).join("");
+ timeline.scrollTop=toEnd?timeline.scrollHeight:old;
+}
+function paintTransfers(){
+ const rows=records[active].filter(m=>m.type==="file"&&canCancel(m.status));
+ $("count").textContent=rows.length+" active";
+ $("transfers").innerHTML=rows.length?rows.map(m=>'<div class="transfer '+(m.dir==="in"?"in":"")+'"><div class="transfer-row">'+icon(m.dir==="in"?"down":"up")+'<strong class="transfer-name" title="'+esc(m.name)+'">'+esc(m.name)+'</strong><span class="pct">'+m.progress+'%</span></div><div class="progressline"><b style="width:'+m.progress+'%"></b></div><p class="transfer-caption">'+statesLabel[m.status]+' · '+esc(m.size)+'</p></div>').join(""):'<p class="empty">No active transfers</p>';
+}
+function draw(toEnd=false){
+ const x=loc(),s=states[active],d=descriptions[s];
+ paintChannels();
+ $("heading").textContent=x.name;$("headAv").textContent=x.sig;$("headAv").className="av "+x.tone;
+ $("headState").className="badge "+d[1];$("headState").innerHTML='<i class="signal '+d[1]+'" aria-hidden="true"></i>'+d[0];
+ $("lineStatus").innerHTML='<i class="signal '+d[1]+'" aria-hidden="true"></i>'+d[2];$("lineCopy").textContent=d[3];
+ $("wire").classList.toggle("off",!online());$("wirePath").setAttribute("stroke-dasharray",online()?"none":"3 6");
+ $("wire").querySelectorAll('circle[cx="134"],path[d^="m131"]').forEach(el=>el.style.visibility=online()?"visible":"hidden");
+ $("wireTitle").textContent=online()?"Two locations joined by a direct line":"No established direct line between locations";
+ $("scenario").value=s;$("notice").hidden=online();$("notice").textContent=online()?"":d[3];$("send").disabled=!online();$("attach").disabled=!online()||busy(active,"out");
+ $("draft").placeholder=online()?"Message this location…":"Write a local draft…";
+ if($("draft").value!==drafts[active])$("draft").value=drafts[active];
+ paintStream(toEnd);paintTransfers();
+}
+function choose(id){active=id;draw(true);announce("Opened "+loc().name);}
+function setScenario(s){states[active]=s;records[active]=sample(active,s);draw(true);announce(descriptions[s][0]);}
+function modal(title,body){$("dialogTitle").textContent=title;$("dialogBody").innerHTML=body;if(!$("dialog").open)$("dialog").showModal();}
+function closeModal(){if($("dialog").open)$("dialog").close();}
+function detail(){
+ const s=states[active],d=descriptions[s];
+ modal("Connection details",'<p><strong>'+esc(loc().name)+'</strong> · '+d[0]+'</p><p>'+d[3]+'</p><code>DEMO FINGERPRINT · 84C1 7DAE 562D F091</code><p>No relay or offline mailbox. This preview makes no connections.</p><label for="dialogScenario">Preview a state</label><select id="dialogScenario">'+$("scenario").innerHTML+'</select>');
+ $("dialogScenario").value=s;$("dialogScenario").onchange=e=>{setScenario(e.target.value);detail();$("dialogScenario").focus();};
+}
+function pair(){
+ pairStage=0;
+ modal("Pair a location",'<p>Pair locations, not people. Verify a fingerprint through a separate trusted channel before opening the line.</p><ol><li>Create an invitation.</li><li>Exchange it and compare fingerprints out of band.</li><li>Confirm the pinned location.</li></ol><div class="dialog-actions"><button class="send" id="pairNext">Try demo pairing</button></div>');
+ $("pairNext").onclick=()=>pairStep();
+}
+function pairStep(){
+ pairStage++;
+ if(pairStage===1){
+  modal("Verify the demo location",'<p>Compare the fingerprint with the other location through your trusted channel. This example does not create keys or contact anyone.</p><code>DEMO ONLY · 5B38 A04E C729 9032</code><label><input id="verified" type="checkbox"> I compared the demo fingerprint</label><div class="dialog-actions"><button class="send" id="pinDemo" disabled>Pin this location</button></div>');
+  $("verified").onchange=e=>$("pinDemo").disabled=!e.target.checked;
+  $("pinDemo").onclick=()=>pairStep();$("verified").focus();return;
+ }
+ if(!locations.some(l=>l.id==="demo")){
+ locations.push({id:"demo",name:"Test Location",sig:"TL",tone:"blue",state:"offline"});states.demo="offline";records.demo=sample("demo","offline");drafts.demo="";
+ }
+ closeModal();choose("demo");
+}
+function refreshFile(id){
+ paintTransfers();
+ const m=records[active].find(x=>x.id===id);if(!m)return;
+ const existing=$("stream").querySelector('[data-file="'+id+'"]')?.closest(".file");
+ if(existing){
+  const button=existing.querySelector("button");
+  const existingAction=button?.dataset.action;
+  if((m.status==="sending"||m.status==="receiving")&&existingAction==="cancel"&&existing.querySelector('[role=progressbar]')){
+   const bar=existing.querySelector('[role=progressbar]');
+   bar.setAttribute("aria-valuenow",m.progress);
+   bar.querySelector("b").style.width=m.progress+"%";
+   existing.querySelector(".file-name small").textContent=m.size+" · "+m.progress+"%";
+   return;
+  }
+ }
+ draw();
+}
+function advance(channel,m){
+ const tick=setInterval(()=>{
+  if(!records[channel].includes(m)||!["sending","receiving"].includes(m.status)){clearInterval(tick);return;}
+  m.progress=Math.min(100,m.progress+20);
+  if(m.progress===100){m.status=m.dir==="in"?"saved":"received";clearInterval(tick);announce(m.name+" · "+statesLabel[m.status]);}
+  if(active===channel)refreshFile(m.id);
+ },360);
+}
+$("channels").onclick=e=>{const btn=e.target.closest("[data-location]");if(btn)choose(btn.dataset.location);};
+$("scenario").onchange=e=>setScenario(e.target.value);
+$("details").onclick=$("mobileDetails").onclick=detail;
+$("mobileRooms").onclick=()=>{
+ modal("Paired locations",locations.map(x=>'<button class="soft" data-dialog-location="'+x.id+'">'+esc(x.name)+'</button>').join("")+'<button class="send" id="mobilePair">Pair a location</button>');
+ $("dialogBody").querySelectorAll("[data-dialog-location]").forEach(b=>b.onclick=()=>{closeModal();choose(b.dataset.dialogLocation);});
+ $("mobilePair").onclick=pair;
+};
+$("pair").onclick=pair;
+$("key").onclick=()=>modal("Location key",'<p><strong>Home Workbench</strong> is a local label. Verify the public fingerprint with another location before you trust it.</p><code>DEMO ONLY · 092C 31DE 6407 F1B2 1A9C 8F43</code><p>Private keys never leave the location. There are no real keys in this mockup.</p>');
+$("settings").onclick=()=>modal("Connection settings",'<p><strong>Rendezvous</strong> · one configured service</p><code>rendezvous.example.invalid</code><p><strong>Transport</strong> · Direct only. If the networks block a direct path, there is no relay fallback.</p><p><strong>Offline messages</strong> · Not queued. The composer can retain a local draft while you wait.</p>');
+$("draft").oninput=e=>drafts[active]=e.target.value;
+$("draft").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(online())$("composer").requestSubmit();}};
+$("composer").onsubmit=e=>{
+ e.preventDefault();if(!online()||!drafts[active].trim())return;
+ const k=active,m=chat("out",drafts[k].trim(),demoClock(),"Awaiting receipt");records[k].push(m);drafts[k]="";draw(true);$("draft").focus();announce("Demo message sent, awaiting receipt");
+ setTimeout(()=>{if(records[k].includes(m)){m.status=["live","offer"].includes(states[k])?"Received":"Unconfirmed";if(active===k)paintStream();announce(m.status);}},310);
+};
+$("attach").onclick=()=>{
+ if(!online()||busy(active,"out"))return;
+ modal("Offer a demo file",'<p>Simulate the desktop file chooser without reading your files. The peer must accept before bytes would be sent.</p><label for="sampleFile">Attachment name</label><input id="sampleFile" value="layout-notes.pdf" maxlength="70"><div class="dialog-actions"><button class="send" id="offerFile">Offer sample file</button></div>');
+ $("offerFile").onclick=()=>{
+  const name=$("sampleFile").value.trim();
+  if(!name||/[\/\\\x00-\x1f]/.test(name)){$("sampleFile").setCustomValidity("Enter a file name, not a path.");$("sampleFile").reportValidity();return;}
+  const k=active,m=file("demo"+(++next),"out",name,"2.4 MB","waiting",0,demoClock());records[k].push(m);closeModal();draw(true);announce("Demo file offer sent");
+  setTimeout(()=>{if(records[k].includes(m)&&m.status==="waiting"){m.status="sending";if(active===k)draw();advance(k,m);}},750);
+ };
+ $("sampleFile").oninput=e=>e.target.setCustomValidity("");
+};
+$("stream").onclick=e=>{
+ const b=e.target.closest("[data-action]");if(!b)return;
+ const k=active,m=records[k].find(x=>x.id===b.dataset.file);if(!m)return;
+ if(b.dataset.action==="decline"&&m.status==="offer"){m.status="rejected";draw();announce("File declined");}
+ else if(b.dataset.action==="cancel"&&canCancel(m.status)){m.status="cancelled";draw();announce("Transfer cancelled");}
+ else if(b.dataset.action==="save"&&m.status==="offer"&&online()&&!busy(k,"in")){
+  modal("Choose a destination",'<p><strong>'+esc(m.name)+'</strong> · '+esc(m.size)+'</p><p>In the native client this opens the system Save dialog. The mockup won’t write a file.</p><div class="dialog-actions"><button class="soft" id="abortSave">Back</button><button class="send" id="simulateSave">Simulate Save</button></div>');
+  $("abortSave").onclick=closeModal;
+  $("simulateSave").onclick=()=>{if(active!==k||!online()||m.status!=="offer"||busy(k,"in"))return;m.status="receiving";closeModal();draw(true);advance(k,m);announce("Demo transfer accepted");};
+ }
+};
+draw(true);
+</script>
+</body>
+</html>
