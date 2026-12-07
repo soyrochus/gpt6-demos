@@ -36,21 +36,17 @@ Invitations expire after 24 hours. The inviter consumes an invitation when it co
 
 ## Run components separately
 
-In separate terminals, starting from this directory, run the following commands. Substitute private profile directories outside the source checkout.
+From this directory, start the server in one terminal and a client in another. Each script runs in the foreground.
 
 ```sh
-cargo run --offline --locked -p tincanclub-rendezvous
+./start-server.sh
 ```
 
 ```sh
-TCC_PROFILE="$HOME/.local/share/tcc-studio" TCC_LABEL=Studio \
-  cargo run --offline --locked -p tincanclub-desktop -- --local
+./start-client.sh
 ```
 
-```sh
-TCC_PROFILE="$HOME/.local/share/tcc-home" TCC_LABEL=Home \
-  cargo run --offline --locked -p tincanclub-desktop -- --local
-```
+For a second client, run `./start-client.sh home` in a third terminal. The default client is Studio. Fresh standalone profiles use the manual pairing steps above. They live in `$XDG_DATA_HOME/tcc-studio` and `$XDG_DATA_HOME/tcc-home`, with `~/.local/share` as the default data directory. Set `TCC_PROFILE` to open a particular existing profile.
 
 The service exposes `GET /healthz` and the `/v1/ws` WebSocket endpoint. `TCC_ORIGIN` sets the initial local origin, which defaults to `http://127.0.0.1:8787`. `TCC_ENDPOINTS` can point to an endpoint configuration for a fresh profile. Change existing settings in the UI. The launcher sets its two development profiles to its chosen origin on each run. [Local endpoint example](examples/endpoints.local.json)
 
