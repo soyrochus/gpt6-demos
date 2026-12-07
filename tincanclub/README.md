@@ -46,7 +46,16 @@ From this directory, start the server in one terminal and a client in another. E
 ./start-client.sh
 ```
 
-For a second client, run `./start-client.sh home` in a third terminal. The default client is Studio. Fresh standalone profiles use the manual pairing steps above. They live in `$XDG_DATA_HOME/tcc-studio` and `$XDG_DATA_HOME/tcc-home`, with `~/.local/share` as the default data directory. Set `TCC_PROFILE` to open a particular existing profile.
+For a second client, run `./start-client.sh home` in a third terminal. The default client is Studio. The two default profile directories are `$XDG_DATA_HOME/tcc-studio` and `$XDG_DATA_HOME/tcc-home`, with `~/.local/share` as the default data directory.
+
+To choose specific profiles, run the following commands in separate client terminals.
+
+```sh
+./start-client.sh studio --profile "$HOME/.local/share/tcc-test/studio"
+./start-client.sh home --profile "$HOME/.local/share/tcc-test/home"
+```
+
+Each running client needs its own directory. `--profile DIR` takes precedence over `TCC_PROFILE` and creates the directory on first use. Pair the two new locations using the manual steps above. Reuse those same paths on later runs to keep their identities and history.
 
 The service exposes `GET /healthz` and the `/v1/ws` WebSocket endpoint. `TCC_ORIGIN` sets the initial local origin, which defaults to `http://127.0.0.1:8787`. `TCC_ENDPOINTS` can point to an endpoint configuration for a fresh profile. Change existing settings in the UI. The launcher sets its two development profiles to its chosen origin on each run. [Local endpoint example](examples/endpoints.local.json)
 
