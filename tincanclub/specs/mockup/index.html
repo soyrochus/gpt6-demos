@@ -23,9 +23,11 @@ dialog{max-width:min(460px,calc(100% - 24px));width:100%;border:1px solid var(--
 @media(max-width:570px){.window{grid-template-columns:minmax(0,1fr);min-height:0;grid-template-rows:39px minmax(0,1fr)}.titlebar{padding:0 11px}.version{display:none}.left{display:none}.chat{grid-column:1}.mobile-rooms{display:grid}.head{padding:10px 9px;gap:7px}.head .av{display:none}.head h1{font-size:18px}.head .sub{font-size:10px}.head-actions{gap:5px}.head-actions .badge{font-size:10px;padding:4px 6px}.timeline{padding:12px 11px}.footer{padding:8px 9px}.footnote span:last-child{display:none}.file{width:100%;min-width:0}.msg-body{max-width:89%}.send span{display:none}}
 @media(prefers-reduced-motion:no-preference){.progressline b{transition:width .2s ease}}
 </style>
+<link rel="stylesheet" href="invitations.css">
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
+<symbol id="can-shape" viewBox="0 0 34 34" overflow="visible" width="34" height="34"><g stroke="#513666" stroke-width="1.4"><path d="M2 5h28v20c0 6-28 6-28 0z" fill="var(--can-fill, #d4b5f4)"/><ellipse cx="16" cy="5" rx="14" ry="4" fill="var(--can-top, #f4e9ff)"/><path d="M5 16q11 4 22 0M5 21q11 4 22 0" fill="none" opacity=".65"/></g></symbol>
 <symbol id="i-cans" viewBox="0 0 28 24"><path d="M8.2 12.4c3.4-3 7-3 10.7 0M3 5.5l6.5 2-1.6 8.3-7-2.2L3 5.5Zm16.3 2 6.7-2 2 8.1-7.1 2.2-1.6-8.3Z"/><path d="m2 10.2 6.7 2m11.4 0 6.8-2"/></symbol>
 <symbol id="i-pin" viewBox="0 0 24 24"><path d="M19 10c0 5-7 10-7 10S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/></symbol>
 <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
@@ -41,18 +43,50 @@ dialog{max-width:min(460px,calc(100% - 24px));width:100%;border:1px solid var(--
 <symbol id="i-list" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
 </svg>
 <div class="window">
-<header class="titlebar"><div class="appname"><svg class="icon" aria-hidden="true"><use href="#i-cans"/></svg>TinCanClub</div><div class="demo"><i></i>Interactive mockup <span class="version">· TCC/1</span></div></header>
+<header class="titlebar"><div class="appname"><svg class="icon" aria-hidden="true"><use href="#i-cans"/></svg>TinCanClub</div><div class="demo"><i></i>Interactive mockup <span class="version">· local simulation</span></div></header>
 <aside class="left" aria-label="Locations">
-  <div class="local"><div class="av"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></div><div><strong>Home Workbench</strong><small>This location</small></div></div>
-  <div><div class="side-eyebrow"><span>Paired locations</span><button class="mini" id="pair" title="Pair a location" aria-label="Pair a location"><svg class="icon"><use href="#i-plus"/></svg></button></div><nav id="channels" class="channels" aria-label="Paired locations"></nav></div>
+  <div class="local"><div class="av"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg></div><div><strong id="deviceName">Home Workbench</strong><small>This location</small></div></div>
+  <button class="invite-nav" id="pair"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Invitations</button>
+  <div><div class="side-eyebrow">Paired locations</div><nav id="channels" class="channels" aria-label="Paired locations"></nav></div>
   <div class="sidefoot"><button id="key"><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>Location key</button><button id="settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Connection settings</button><p class="aside-note">No people or accounts.<br>Names are labels on this device.</p></div>
 </aside>
-<main class="chat">
+<main class="invites" id="invitations" aria-label="Invitations">
+  <section class="invite-work">
+    <header class="invite-top"><button id="inviteRooms" class="icon-btn mobile-rooms" aria-label="Choose a location"><svg class="icon"><use href="#i-list"/></svg></button><svg class="icon" aria-hidden="true"><use href="#i-key"/></svg>Invitations</header>
+    <div class="invite-content">
+      <h1 id="inviteTitle" tabindex="-1"></h1><p class="invite-intro" id="inviteIntro"></p>
+      <section class="ticket" aria-label="Invitation">
+        <div class="ticket-art" aria-hidden="true">
+          <svg viewBox="0 0 480 99" preserveAspectRatio="xMidYMid meet">
+            <path class="string" d="M65 42C115 35 139 88 213 69S280 20 304 36C334 55 279 75 301 48S377 35 417 45"/>
+            <g transform="translate(44 30) rotate(-14 16 12) scale(1.5)"><use href="#can-shape"/></g>
+            <g class="far-can" transform="translate(395 30) rotate(14 16 12) scale(1.5)"><use href="#can-shape"/></g>
+          </svg>
+          <div class="endpoints"><span id="fromName"></span><span id="toName"></span></div>
+        </div>
+        <div class="ticket-body" id="inviteBody"></div>
+      </section>
+      <div class="invite-secondary" id="inviteSecondary"></div>
+    </div>
+  </section>
+  <aside class="preview-rail" aria-label="Mockup controls">
+    <div><h2>Preview controls</h2><p>Try both devices on this page.</p></div>
+    <fieldset><legend>Viewing as</legend>
+      <label><input type="radio" name="device" value="home" checked>Home Workbench</label>
+      <label><input type="radio" name="device" value="loft">East Loft</label>
+    </fieldset>
+    <label class="preview-field" for="availability">Availability
+      <select id="availability"><option value="both">Both devices online</option><option value="home">Home Workbench offline</option><option value="loft">East Loft offline</option><option value="server">Server unavailable</option></select>
+    </label>
+    <div id="previewActions"></div>
+  </aside>
+</main>
+<main class="chat" id="chat" hidden>
   <header class="head"><button id="mobileRooms" class="icon-btn mobile-rooms" aria-label="Choose a location"><svg class="icon"><use href="#i-list"/></svg></button><div class="av" id="headAv" aria-hidden="true"></div><div><h1 id="heading"></h1><p class="sub">Private channel · paired location</p></div><div class="head-actions"><span class="badge" id="headState" role="status"></span><button class="icon-btn desktop-info" id="details" aria-label="Inspect connection" title="Inspect connection"><svg class="icon"><use href="#i-info"/></svg></button><button class="icon-btn mobile-line" id="mobileDetails" aria-label="Connection and demo scenarios"><svg class="icon"><use href="#i-info"/></svg></button></div></header>
   <section class="timeline" id="timeline" aria-label="Conversation"><div class="stream" id="stream"></div></section>
   <footer class="footer"><p id="notice" class="notice" role="status" hidden></p><form class="compose" id="composer"><button class="icon-btn" type="button" id="attach" aria-label="Offer a demo file" title="Offer a demo file"><svg class="icon"><use href="#i-clip"/></svg></button><label class="sr" for="draft">Message</label><textarea rows="1" id="draft" maxlength="4000" placeholder="Message this location…"></textarea><button type="submit" class="send" id="send"><span>Send</span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></button></form><div class="footnote"><span>History stays on this device</span><span>Enter to send · Shift + Enter for a new line</span></div></footer>
 </main>
-<aside class="right" aria-label="Connection and transfers">
+<aside class="right" id="chatDetails" aria-label="Connection and transfers" hidden>
   <div><p class="kicker">Channel details</p><h2>The line</h2></div>
   <section class="panel">
     <svg class="line-art" id="wire" viewBox="0 0 268 103" role="img" aria-labelledby="wireTitle">
@@ -88,7 +122,7 @@ const descriptions={
  blocked:["No direct path","warn","Peer online, direct path unavailable","A firewall or network may be blocking the path. TinCanClub will not use a relay."],
  interrupted:["Disconnected","warn","Direct line interrupted","A local partial copy was discarded. If the receipt was lost, delivery is unconfirmed."]
 };
-let active="studio", states={}, records={}, drafts={}, next=0, pairStage=0;
+let active="studio", states={}, records={}, drafts={}, next=0;
 const icon=(name)=>'<svg class="icon" aria-hidden="true"><use href="#i-'+name+'"></use></svg>';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const demoClock=()=>new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",hour12:false});
@@ -109,7 +143,7 @@ const online=()=>["live","offer"].includes(states[active]);
 const busy=(channel,dir)=>records[channel].some(x=>x.type==="file"&&x.dir===dir&&["receiving","sending","waiting"].includes(x.status));
 function announce(text){$("announce").textContent=text;}
 function paintChannels(){
- $("channels").innerHTML=locations.map(x=>'<button class="location" data-location="'+x.id+'" aria-pressed="'+(x.id===active)+'"><span class="av '+x.tone+'">'+x.sig+'</span><span class="label"><strong>'+esc(x.name)+'</strong><small>'+esc(descriptions[states[x.id]][0])+'</small></span><i class="signal '+descriptions[states[x.id]][1]+'" aria-hidden="true"></i></button>').join("");
+ $("channels").innerHTML=visibleLocations().map(x=>'<button class="location" data-location="'+x.id+'" aria-pressed="'+(x.id===active && $("invitations").hidden)+'"><span class="av '+x.tone+'">'+x.sig+'</span><span class="label"><strong>'+esc(x.name)+'</strong><small>'+esc(descriptions[states[x.id]][0])+'</small></span><i class="signal '+descriptions[states[x.id]][1]+'" aria-hidden="true"></i></button>').join("");
 }
 const statesLabel={receiving:"Receiving",sending:"Sending",saved:"Saved & verified",received:"Received",offer:"Needs approval",waiting:"Awaiting acceptance",failed:"Interrupted",cancelled:"Cancelled",rejected:"Declined",unconfirmed:"Unconfirmed"};
 const canCancel=s=>["sending","receiving","waiting"].includes(s);
@@ -143,37 +177,22 @@ function draw(toEnd=false){
  $("wire").classList.toggle("off",!online());$("wirePath").setAttribute("stroke-dasharray",online()?"none":"3 6");
  $("wire").querySelectorAll('circle[cx="134"],path[d^="m131"]').forEach(el=>el.style.visibility=online()?"visible":"hidden");
  $("wireTitle").textContent=online()?"Two locations joined by a direct line":"No established direct line between locations";
+ const changeOption=$("scenario").querySelector('[value="keyChanged"]');
+ if(changeOption)changeOption.remove();
+ if(isDemoPeer(active))$("scenario").add(new Option("Location key changed","keyChanged"));
+ $("scenario").disabled=s==="keyChanged";
  $("scenario").value=s;$("notice").hidden=online();$("notice").textContent=online()?"":d[3];$("send").disabled=!online();$("attach").disabled=!online()||busy(active,"out");
  $("draft").placeholder=online()?"Message this location…":"Write a local draft…";
  if($("draft").value!==drafts[active])$("draft").value=drafts[active];
  paintStream(toEnd);paintTransfers();
 }
-function choose(id){active=id;draw(true);announce("Opened "+loc().name);}
-function setScenario(s){states[active]=s;records[active]=sample(active,s);draw(true);announce(descriptions[s][0]);}
+function choose(id){showInvitationWorkspace(false);active=id;draw(true);announce("Opened "+loc().name);}
+function setScenario(s){
+ if(s==="keyChanged"){changeIdentity();return;}
+ if(states[active]==="keyChanged"){draw();return;}
+ states[active]=s;records[active]=sample(active,s);draw(true);announce(descriptions[s][0]);}
 function modal(title,body){$("dialogTitle").textContent=title;$("dialogBody").innerHTML=body;if(!$("dialog").open)$("dialog").showModal();}
 function closeModal(){if($("dialog").open)$("dialog").close();}
-function detail(){
- const s=states[active],d=descriptions[s];
- modal("Connection details",'<p><strong>'+esc(loc().name)+'</strong> · '+d[0]+'</p><p>'+d[3]+'</p><code>DEMO FINGERPRINT · 84C1 7DAE 562D F091</code><p>No relay or offline mailbox. This preview makes no connections.</p><label for="dialogScenario">Preview a state</label><select id="dialogScenario">'+$("scenario").innerHTML+'</select>');
- $("dialogScenario").value=s;$("dialogScenario").onchange=e=>{setScenario(e.target.value);detail();$("dialogScenario").focus();};
-}
-function pair(){
- pairStage=0;
- modal("Pair a location",'<p>Pair locations, not people. Verify a fingerprint through a separate trusted channel before opening the line.</p><ol><li>Create an invitation.</li><li>Exchange it and compare fingerprints out of band.</li><li>Confirm the pinned location.</li></ol><div class="dialog-actions"><button class="send" id="pairNext">Try demo pairing</button></div>');
- $("pairNext").onclick=()=>pairStep();
-}
-function pairStep(){
- pairStage++;
- if(pairStage===1){
-  modal("Verify the demo location",'<p>Compare the fingerprint with the other location through your trusted channel. This example does not create keys or contact anyone.</p><code>DEMO ONLY · 5B38 A04E C729 9032</code><label><input id="verified" type="checkbox"> I compared the demo fingerprint</label><div class="dialog-actions"><button class="send" id="pinDemo" disabled>Pin this location</button></div>');
-  $("verified").onchange=e=>$("pinDemo").disabled=!e.target.checked;
-  $("pinDemo").onclick=()=>pairStep();$("verified").focus();return;
- }
- if(!locations.some(l=>l.id==="demo")){
- locations.push({id:"demo",name:"Test Location",sig:"TL",tone:"blue",state:"offline"});states.demo="offline";records.demo=sample("demo","offline");drafts.demo="";
- }
- closeModal();choose("demo");
-}
 function refreshFile(id){
  paintTransfers();
  const m=records[active].find(x=>x.id===id);if(!m)return;
@@ -201,14 +220,15 @@ function advance(channel,m){
 }
 $("channels").onclick=e=>{const btn=e.target.closest("[data-location]");if(btn)choose(btn.dataset.location);};
 $("scenario").onchange=e=>setScenario(e.target.value);
-$("details").onclick=$("mobileDetails").onclick=detail;
+$("details").onclick=$("mobileDetails").onclick=()=>detail();
 $("mobileRooms").onclick=()=>{
- modal("Paired locations",locations.map(x=>'<button class="soft" data-dialog-location="'+x.id+'">'+esc(x.name)+'</button>').join("")+'<button class="send" id="mobilePair">Pair a location</button>');
+ modal("Paired locations",visibleLocations().map(x=>'<button class="soft" data-dialog-location="'+x.id+'">'+esc(x.name)+'</button>').join("")+'<button class="send" id="mobilePair">Invitations</button>');
  $("dialogBody").querySelectorAll("[data-dialog-location]").forEach(b=>b.onclick=()=>{closeModal();choose(b.dataset.dialogLocation);});
- $("mobilePair").onclick=pair;
+ $("mobilePair").onclick=openInvitations;
 };
-$("pair").onclick=pair;
-$("key").onclick=()=>modal("Location key",'<p><strong>Home Workbench</strong> is a local label. Verify the public fingerprint with another location before you trust it.</p><code>DEMO ONLY · 092C 31DE 6407 F1B2 1A9C 8F43</code><p>Private keys never leave the location. There are no real keys in this mockup.</p>');
+$("inviteRooms").onclick=$("mobileRooms").onclick;
+$("pair").onclick=()=>openInvitations();
+$("key").onclick=()=>modal("Location key",'<p><strong>'+deviceNames[device]+'</strong> keeps its private signing key on this device.</p><p>To compare a contact’s safety code, open their connection details.</p>');
 $("settings").onclick=()=>modal("Connection settings",'<p><strong>Rendezvous</strong> · one configured service</p><code>rendezvous.example.invalid</code><p><strong>Transport</strong> · Direct only. If the networks block a direct path, there is no relay fallback.</p><p><strong>Offline messages</strong> · Not queued. The composer can retain a local draft while you wait.</p>');
 $("draft").oninput=e=>drafts[active]=e.target.value;
 $("draft").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){e.preventDefault();if(online())$("composer").requestSubmit();}};
@@ -239,7 +259,7 @@ $("stream").onclick=e=>{
   $("simulateSave").onclick=()=>{if(active!==k||!online()||m.status!=="offer"||busy(k,"in"))return;m.status="receiving";closeModal();draw(true);advance(k,m);announce("Demo transfer accepted");};
  }
 };
-draw(true);
 </script>
+<script src="invitations.js"></script>
 </body>
 </html>
