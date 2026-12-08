@@ -141,8 +141,10 @@ async fn handle(mut ws: WebSocket, mut lease: Lease, limits: Limits) {
     let Ok(Some(Ok(first))) = time::timeout(Duration::from_secs(5), ws.recv()).await else {
         return;
     };
-    let Some(Wire::Join { room: key, role }) = parse(first) else {
-        return;
+    let (key, role, enrollment) = match parse(first) {
+        Some(Wire::Join { room, role }) => (room, role, false),
+        Some(Wire::JoinEnrollment { room, role }) => (room, role, true),
+        _ => return,
     };
     let role = role as usize;
     let (out, mut rx) = mpsc::channel(8);
@@ -153,6 +155,9 @@ async fn handle(mut ws: WebSocket, mut lease: Lease, limits: Limits) {
         if room[role].is_some() {
             false
         } else {
+            if enrollment {
+                let _ = out.try_send(Wire::Registered);
+            }
             if let Some(peer) = &room[1 - role] {
                 peer.queue(Wire::PeerPresent);
                 let _ = out.try_send(Wire::PeerPresent);

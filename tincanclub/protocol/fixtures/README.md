@@ -23,3 +23,6 @@ Signaling and control messages use UTF-8 JSON in a versioned envelope. For examp
 ```
 
 The control and file channels carry binary SCTP messages. A file frame begins with a raw 16-byte transfer ID followed by an eight-byte offset and one to 16384 payload bytes. The complete WebSocket and control limits apply to encoded bytes. [Protocol definitions](../src/lib.rs)
+
+
+The TCC-I2 fixture in [enrollment2.json](enrollment2.json) covers the signed invitation, room, deterministic Noise handshake messages and channel binding, Ed25519 device proof and symmetric safety code. Regenerate it with Python and the cryptography package using [make_enrollment2.py](make_enrollment2.py). All seeds, ephemerals and secrets in this fixture are public test values.

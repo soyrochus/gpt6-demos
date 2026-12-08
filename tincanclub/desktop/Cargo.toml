@@ -6,6 +6,8 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+accesskit = "0.24"
+accesskit_unix = "0.21"
 iced = { version = "0.14", default-features = false, features = ["advanced", "tiny-skia", "tokio", "wayland", "x11", "svg"] }
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 chrono = "0.4"

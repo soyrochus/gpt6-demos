@@ -1,5 +1,13 @@
 # Local acceptance record
 
+## Single-invitation enrollment · 2026-12-08
+
+On Linux with Rust 1.100.1, two native Iced clients on an isolated X11 display completed **Create invitation → Copy invitation → Join location** using the system clipboard. Each profile contained one saved peer. The Home window showed **Connected direct** with host/host ICE candidates. This run used the local rendezvous and loopback network.
+
+The native worker tests cover a join while the inviter is absent, restart of a waiting recipient, loss of the encrypted commit after the inviter’s durable write, and recovery after restarting both clients. Two claimants using separate origins produced one winning device. Storage tests cover per-invite revocation, expired admissions, post-expiry recovery by the winner, migration of TCC/1 profiles, local verification and explicit key replacement with separate history. The byte-level interoperability check uses an independent Python fixture for Noise and the signed invitation. [Enrollment tests](core/tests/enrollment.rs) · [Storage tests](core/tests/storage.rs) · [Protocol fixture](protocol/fixtures/enrollment2.json)
+
+## Initial TCC/1 acceptance · 2026-12-07
+
 Tested on 2026-12-07 on the Slimbook, Ubuntu 26.04.1 LTS, Linux x86_64, with rustc and Cargo 1.100.0. Implementation revision `4e8eae09ed3ba98b3aad6791f7143da55e3e0acd`.
 
 **Transport verdict.** Two independent location processes reached Connected direct through the local rendezvous. Each adapter reported **host / host** from its selected ICE pair, verified the actual remote certificate against the signed fingerprint and exchanged session-bound Hello frames. ICE used loopback interfaces only, with STUN, TURN and multicast discovery disabled.

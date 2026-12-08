@@ -87,8 +87,8 @@ fn sidebar<'a>(app: &'a App, v: &'a View) -> El<'a> {
         let current = Some(c.key) == v.selected;
         let status = if current && v.status != Status::Disconnected {
             v.status.label()
-        } else if c.awaiting {
-            "Awaiting peer"
+        } else if c.blocked {
+            "Location key changed"
         } else {
             "Disconnected"
         };
@@ -130,7 +130,7 @@ fn sidebar<'a>(app: &'a App, v: &'a View) -> El<'a> {
             rule::horizontal(1),
             title("Paired locations", 14),
             scrollable(channels).height(Fill),
-            side_action("Pair a location", Msg::Page(Page::Pair)),
+            side_action("Invitations", Msg::Page(Page::Pair)),
             side_action("Connection settings", Msg::Page(Page::Settings)),
             text(if app.local {
                 "Local development · TCC/1"
@@ -260,8 +260,8 @@ fn chat<'a>(app: &'a App, v: &'a View) -> El<'a> {
     if active {
         draft = draft.on_submit(Msg::Send);
     }
-    let state = if channel.awaiting && v.status == Status::Disconnected {
-        "Awaiting peer"
+    let state = if channel.blocked {
+        "Location key changed"
     } else {
         v.status.label()
     };
@@ -326,6 +326,12 @@ fn chat<'a>(app: &'a App, v: &'a View) -> El<'a> {
     } else {
         details = details.push(text(state).size(15));
     }
+    if !channel.blocked {
+        details = details.push(secondary(
+            "Verify contact",
+            Msg::Page(Page::Verify(channel.key)),
+        ));
+    }
     details = details
         .push(rule::horizontal(1))
         .push(title("File transfers", 16))
@@ -352,66 +358,176 @@ fn chat<'a>(app: &'a App, v: &'a View) -> El<'a> {
     ]
     .into()
 }
-fn pair<'a>(a: &'a App, v: &'a View) -> El<'a> {
-    let mut form = column![
-        title("Pair a location", 29),
-        text("Exchange an invitation and reply through a trusted, confidential channel.")
-            .color(MUTED),
-        title("Your fingerprint", 16),
-        text(&v.fingerprint).size(14).font(Font::MONOSPACE),
-        secondary("Copy full fingerprint", Msg::Copy(v.fingerprint.clone())),
-        rule::horizontal(1),
-        row![
-            primary("Create invitation", Some(Msg::Invite)),
-            secondary("Revoke pending invites", Msg::Revoke)
+fn invitation_art<'a>(from: &'a str, to: &'a str) -> El<'a> {
+    let line = svg(svg::Handle::from_memory(
+        include_bytes!("../assets/invitation.svg").as_slice(),
+    ))
+    .width(Fill)
+    .height(84);
+    container(
+        column![
+            line,
+            row![text(from).size(12), space().width(Fill), text(to).size(12)]
         ]
-        .spacing(8)
-    ]
-    .spacing(12);
-    if a.export.is_empty()
-        && let Some(reply) = v
-            .channels
-            .iter()
-            .find(|c| Some(c.key) == v.selected)
-            .and_then(|c| c.reply.as_ref())
-    {
-        form = form.push(secondary(
-            "Copy pending pairing reply",
-            Msg::Copy(reply.clone()),
-        ));
+        .spacing(3),
+    )
+    .padding([12, 20])
+    .width(Fill)
+    .style(|_| panel(LILAC, INK, 10.))
+    .into()
+}
+fn pair<'a>(a: &'a App, v: &'a View) -> El<'a> {
+    let mut form = Column::new().spacing(16);
+    if v.migration_notice {
+        form = form.push(
+            text("An earlier invitation or unfinished pairing needs a fresh invitation.")
+                .color(MUTED),
+        );
     }
-    if !a.export.is_empty() {
-        form = form.push(secondary("Copy pairing token", Msg::Copy(a.export.clone())));
-    }
-    form = form
-        .push(title("Import an invitation or reply", 17))
-        .push(field("Paste pairing token", &a.token, Field::Token).secure(true))
-        .push(primary(
-            "Inspect token",
-            (!a.token.is_empty()).then_some(Msg::Inspect),
+    let current = v
+        .pending
+        .iter()
+        .find(|p| Some(p.id) == a.focus_invite)
+        .or_else(|| v.pending.last());
+    if let Some(p) = current {
+        let expiry = Local
+            .timestamp_opt(p.expires as i64, 0)
+            .single()
+            .map(|t| t.format("%a %d %b, %H:%M %Z").to_string())
+            .unwrap_or_default();
+        form = form.push(title(
+            if p.review {
+                "Location key changed"
+            } else if p.token.is_some() {
+                "Share your invitation"
+            } else {
+                "Pairing pending"
+            },
+            31,
         ));
-    if !a.preview.is_empty() {
-        form = form
-            .push(title("Peer fingerprint", 16))
-            .push(text(&a.preview).font(Font::MONOSPACE).size(14))
-            .push(field(
-                "Paste the full fingerprint from the other location",
-                &a.expected,
-                Field::Expected,
-            ))
-            .push(field(
-                "Local label for this location",
-                &a.peer_label,
-                Field::PeerLabel,
-            ))
-            .push(primary(
-                "Confirm and pin location",
-                (!a.peer_label.trim().is_empty()
-                    && a.expected.trim().eq_ignore_ascii_case(&a.preview))
-                .then_some(Msg::Confirm),
+        let (from, to) = if p.token.is_some() {
+            (v.label.as_str(), "One location")
+        } else {
+            ("Inviting location", v.label.as_str())
+        };
+        let mut ticket = column![invitation_art(from, to)].spacing(12);
+        if let Some(token) = &p.token {
+            ticket=ticket.push(text("Send this invitation through a private channel you trust. The first device to use it can pair with yours."))
+                .push(title("Invitation key",14))
+                .push(text(format!("{}…{}", &token[..18],&token[token.len()-10..])).font(Font::MONOSPACE).size(15))
+                .push(primary("Copy invitation",Some(Msg::Copy(token.clone()))));
+        }
+        if p.review {
+            ticket=ticket.push(text("This signed invitation identifies a different device key. Check with your contact. Pairing again starts a separate conversation and keeps earlier history with its original key."))
+                .push(primary("Pair again",Some(Msg::PairAgain(p.id))));
+        } else {
+            ticket = ticket.push(text(p.status).color(MUTED));
+        }
+        ticket = ticket
+            .push(
+                text(format!("Invitation expires {expiry}"))
+                    .size(13)
+                    .color(MUTED),
+            )
+            .push(secondary(
+                if p.token.is_some() {
+                    "Revoke invitation"
+                } else {
+                    "Cancel"
+                },
+                Msg::Revoke(p.id),
             ));
+        form = form.push(container(ticket).padding(20).width(Fill).style(|_| card()));
+        for (index, other) in v.pending.iter().enumerate().filter(|(_, r)| r.id != p.id) {
+            let action = Msg::ShowInvite(other.id);
+            form = form.push(focus::action(
+                button(text(format!("Invitation {} · {}", index + 1, other.status))).padding(8),
+                Some(action),
+            ));
+        }
+    } else {
+        form = form
+            .push(title("Invite a location", 31))
+            .push(text("Share one invitation through a private channel you trust.").color(MUTED))
+            .push(
+                container(
+                    column![
+                        invitation_art(&v.label, "One location"),
+                        title("One-time invitation", 20),
+                        text("Expires in 24 hours. You can revoke it before it’s used.")
+                            .color(MUTED),
+                        primary("Create invitation", Some(Msg::Invite))
+                    ]
+                    .spacing(12),
+                )
+                .padding(18)
+                .width(Fill)
+                .style(|_| card()),
+            );
     }
-    form.into()
+    let mut actions = row![secondary("Use an invitation", Msg::Page(Page::Join(None)))].spacing(10);
+    if current.is_some() {
+        actions = actions.push(secondary("Create another invitation", Msg::Invite));
+    }
+    form.push(actions).into()
+}
+
+fn join<'a>(a: &'a App, old: Option<Key>) -> El<'a> {
+    let message = if old.is_some() {
+        "Paste a fresh invitation from the device you want to associate with this location."
+    } else {
+        "Paste the invitation you received to pair this device with its sender."
+    };
+    column![
+        title(
+            if old.is_some() {
+                "Review replacement key"
+            } else {
+                "Use an invitation"
+            },
+            28
+        ),
+        text(message).color(MUTED),
+        invitation_art(
+            "Inviting location",
+            a.view
+                .as_ref()
+                .map(|v| v.label.as_str())
+                .unwrap_or("This location")
+        ),
+        title("Invitation key", 15),
+        field("Paste invitation", &a.token, Field::Token)
+            .secure(true)
+            .on_submit(Msg::Join(old)),
+        primary(
+            if old.is_some() {
+                "Review new key"
+            } else {
+                "Join location"
+            },
+            (!a.token.trim().is_empty()).then_some(Msg::Join(old))
+        )
+    ]
+    .spacing(14)
+    .into()
+}
+fn verify(v: &View, key: Key) -> El<'_> {
+    let Some(c) = v.channels.iter().find(|c| c.key == key && !c.blocked) else {
+        return text("This contact is no longer available for verification.").into();
+    };
+    column![
+        title("Verify contact", 28),
+        title(&c.label, 18),
+        text("Compare this code in person or through a separate trusted channel."),
+        text(&c.safety_code).font(Font::MONOSPACE).size(19),
+        if c.verified {
+            text("Code verified on this device.").into()
+        } else {
+            primary("Codes match", Some(Msg::Verify(key)))
+        }
+    ]
+    .spacing(16)
+    .into()
 }
 fn settings<'a>(a: &'a App, v: &'a View) -> El<'a> {
     let mut form = column![
@@ -438,10 +554,15 @@ fn settings<'a>(a: &'a App, v: &'a View) -> El<'a> {
         ));
     }
     form = form.push(primary("Save settings", Some(Msg::Save)));
-    if v.selected.is_some() {
+    if let Some(peer) = v.selected {
         form = form
             .push(rule::horizontal(1))
             .push(title("Paired location", 18))
+            .push(secondary("Verify contact", Msg::Page(Page::Verify(peer))))
+            .push(secondary(
+                "Review a replacement key…",
+                Msg::Page(Page::Join(Some(peer))),
+            ))
             .push(field("Local label", &a.peer_label, Field::PeerLabel))
             .push(
                 row![
@@ -476,17 +597,21 @@ pub fn view(a: &App) -> El<'_> {
         chat(a, v)
     } else {
         let form=match a.page{
-            Page::Pair=>pair(a,v),Page::Settings=>settings(a,v),
+            Page::Pair=>pair(a,v),Page::Join(old)=>join(a,old), Page::Verify(key)=>verify(v,key),Page::Settings=>settings(a,v),
             Page::Forget=>column![title("Forget this location?",27),text("This closes the direct connection and removes its pairing secret. Choose what happens to the chat history on this device."),
                 secondary("Forget and keep history",Msg::Forget(false)),secondary("Forget and delete local history",Msg::Forget(true))].spacing(16).into(),
             Page::Chat=>unreachable!(),
         };
         scrollable(
-            container(
-                column![secondary("Back to chat", Msg::Page(Page::Chat)), form]
-                    .spacing(20)
-                    .max_width(640),
-            )
+            container({
+                let mut content = Column::new().spacing(20).max_width(640);
+                if matches!(a.page, Page::Join(_)) {
+                    content = content.push(secondary("Back to invitations", Msg::Page(Page::Pair)));
+                } else if v.selected.is_some() {
+                    content = content.push(secondary("Back to chat", Msg::Page(Page::Chat)));
+                }
+                content.push(form)
+            })
             .padding(Padding::from([24, 32]))
             .width(Fill),
         )

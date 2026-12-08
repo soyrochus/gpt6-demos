@@ -1,3 +1,4 @@
+pub mod enrollment;
 pub mod pairing;
 pub mod signal;
 
@@ -97,6 +98,11 @@ pub enum Wire {
         nonce: Fixed<24>,
         ciphertext: String,
     },
+    JoinEnrollment {
+        room: Key,
+        role: u8,
+    },
+    Registered,
     PeerPresent,
     PeerLeft,
     RoomUnavailable,
@@ -109,7 +115,9 @@ impl Wire {
     pub fn decode(bytes: &[u8]) -> Result<Self> {
         let frame = decode(bytes, WS_MAX)?;
         match &frame {
-            Self::Join { role, .. } => ensure!(*role < 2, "invalid role"),
+            Self::Join { role, .. } | Self::JoinEnrollment { role, .. } => {
+                ensure!(*role < 2, "invalid role")
+            }
             Self::Signal { ciphertext, .. } => {
                 ensure!(B64.decode(ciphertext)?.len() >= 16, "invalid signal")
             }

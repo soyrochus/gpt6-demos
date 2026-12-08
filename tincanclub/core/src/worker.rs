@@ -1,13 +1,14 @@
 use crate::{
     connection::{Connected, Endpoints, Status, supervise},
     conversation::{Action, Conversation},
+    enrollment::{Listeners, Operation, Request},
     history::Item,
-    profile::Profile,
+    profile::{Profile, Stage},
     transport::Incoming,
 };
 use anyhow::{Context, Result, ensure};
 use std::{path::PathBuf, sync::Arc, time::Duration};
-use tincanclub_protocol::{Id, Key, fingerprint};
+use tincanclub_protocol::{Id, Key, enrollment::safety_code, fingerprint};
 use tokio::{
     sync::{mpsc, oneshot, watch},
     task::JoinHandle,
@@ -18,14 +19,25 @@ use tokio::{
 pub struct Channel {
     pub key: Key,
     pub label: String,
-    pub awaiting: bool,
-    pub reply: Option<String>,
+    pub blocked: bool,
+    pub verified: bool,
+    pub safety_code: String,
+}
+#[derive(Clone)]
+pub struct Pending {
+    pub id: Id,
+    pub token: Option<String>,
+    pub expires: u64,
+    pub status: &'static str,
+    pub review: bool,
 }
 #[derive(Clone)]
 pub struct View {
     pub label: String,
     pub fingerprint: String,
     pub channels: Vec<Channel>,
+    pub pending: Vec<Pending>,
+    pub migration_notice: bool,
     pub selected: Option<Key>,
     pub endpoints: Endpoints,
     pub status: Status,
@@ -38,13 +50,13 @@ pub struct View {
 pub enum Command {
     Select(Key),
     Invite,
-    Revoke,
-    Inspect(String),
-    Confirm {
+    CancelEnrollment(Id),
+    Join {
         token: String,
-        expected: String,
-        label: String,
+        replace: Option<Key>,
     },
+    PairAgain(Id),
+    Verify(Key),
     Configure(String, Endpoints),
     Rename(Key, String),
     Forget(Key, bool),
@@ -57,8 +69,8 @@ pub enum Command {
 }
 pub enum Event {
     View(Box<View>),
-    Token(String),
-    Inspect(String),
+    EnrollmentNotice(String),
+    Created(Id),
     Notice(&'static str),
     Sent(Key, String),
     Fatal(&'static str),
@@ -80,6 +92,7 @@ struct Live {
 }
 struct Worker {
     profile: Profile,
+    listeners: Listeners,
     selected: Option<Key>,
     network: Option<Network>,
     live: Option<Live>,
@@ -98,7 +111,9 @@ impl Worker {
         self.close()?;
         self.selected = key;
         self.limit = 100;
-        if let Some(peer) = key {
+        if let Some(peer) = key
+            && !self.profile.blocked(peer)
+        {
             let pair = self
                 .profile
                 .pairs()
@@ -132,8 +147,9 @@ impl Worker {
             .map(|p| Channel {
                 key: p.peer,
                 label: p.label.clone(),
-                awaiting: p.awaiting,
-                reply: p.reply.clone(),
+                blocked: self.profile.blocked(p.peer),
+                verified: p.verified,
+                safety_code: safety_code(self.profile.public(), p.peer),
             })
             .collect();
         let items = self
@@ -156,12 +172,64 @@ impl Worker {
         } else if status == Status::Direct {
             status = Status::Disconnected;
         }
+        let endpoints = self.profile.endpoints();
         Ok(View {
             label: self.profile.label().into(),
             fingerprint: fingerprint(self.profile.public()),
             channels,
+            migration_notice: self.profile.migration_notice(),
+            pending: self
+                .profile
+                .enrollments()
+                .iter()
+                .filter_map(|e| {
+                    let online = self.listeners.available(e.invite.id);
+                    let (token, status) = match e.state {
+                        Stage::Won { .. } => return None,
+                        Stage::Review { .. } => (None, "Location key changed"),
+                        Stage::Issued => (
+                            Some(e.invite.token(&self.profile.key())),
+                            if online {
+                                "Available · waiting for recipient"
+                            } else {
+                                "Waiting for connection"
+                            },
+                        ),
+                        Stage::Joining {
+                            submitted: true, ..
+                        } if e.invite.expires <= tincanclub_protocol::now() => {
+                            (None, "Recovering pairing confirmation")
+                        }
+                        Stage::Joining { .. } => (
+                            None,
+                            if online {
+                                "Waiting for inviter"
+                            } else {
+                                "Waiting for connection"
+                            },
+                        ),
+                    };
+                    let status = if !e
+                        .invite
+                        .origins
+                        .iter()
+                        .any(|o| endpoints.origins.contains(o))
+                    {
+                        "No common rendezvous service. Check connection settings."
+                    } else {
+                        status
+                    };
+                    Some(Pending {
+                        id: e.invite.id,
+                        token,
+                        expires: e.invite.expires,
+                        status,
+                        review: matches!(e.state, Stage::Review { .. }),
+                    })
+                })
+                .collect(),
             selected: self.selected,
-            endpoints: self.profile.endpoints(),
+            endpoints,
             status,
             route: self.live.as_ref().map(|l| l.line.session.types.clone()),
             epoch: self.live.as_ref().map(|l| l.epoch),
@@ -179,24 +247,36 @@ impl Worker {
                 }
                 None
             }
-            Command::Invite => Some(Event::Token(p.invite()?)),
-            Command::Revoke => {
-                p.revoke()?;
-                Some(Event::Notice("Pending invitations revoked."))
-            }
-            Command::Inspect(token) => Some(Event::Inspect(fingerprint(p.inspect(&token)?))),
-            Command::Confirm {
-                token,
-                expected,
-                label,
-            } => {
-                let (peer, reply) = p.confirm(&token, &expected, label)?;
-                self.select(Some(peer))?;
-                Some(if let Some(reply) = reply {
-                    Event::Token(reply)
+            Command::Invite => Some(Event::Created(p.issue()?)),
+            Command::Join { token, replace } => {
+                if let Some(peer) = p.join(&token, replace)? {
+                    self.select(Some(peer))?;
+                    Some(Event::Notice("Location already paired."))
                 } else {
-                    Event::Notice("Location paired.")
-                })
+                    if replace.is_some() && self.selected == replace {
+                        self.close()?;
+                    }
+                    Some(Event::Notice(if replace.is_some() {
+                        "Review the new location key before pairing again."
+                    } else {
+                        "Invitation accepted."
+                    }))
+                }
+            }
+            Command::PairAgain(id) => {
+                p.confirm_replacement(id)?;
+                Some(Event::Notice("Pairing with the new key."))
+            }
+            Command::CancelEnrollment(id) => {
+                p.cancel(id)?;
+                if self.network.is_none() && self.selected.is_some() {
+                    self.select(self.selected)?;
+                }
+                Some(Event::Notice("Invitation closed."))
+            }
+            Command::Verify(peer) => {
+                p.verify(peer)?;
+                Some(Event::Notice("Contact verified on this device."))
             }
             Command::Rename(peer, label) => {
                 p.rename_peer(peer, label)?;
@@ -241,7 +321,47 @@ impl Worker {
         })
     }
 }
+impl Worker {
+    fn enrollment_request(&mut self, r: &Request) -> Result<(Key, Option<Key>)> {
+        ensure!(
+            self.profile.endpoints().origins.contains(&r.origin),
+            "service removed"
+        );
+        let p = &mut self.profile;
+        let (id, tx) = (r.id, r.transaction);
+        let mut selected = None;
+        let value = match &r.operation {
+            Operation::Submit => {
+                p.mark_submitted(id, tx)?;
+                p.public()
+            }
+            Operation::Claim { peer, label } => {
+                let (secret, new) = p.accept_claim(id, tx, *peer, label.clone())?;
+                if new {
+                    selected = Some(*peer)
+                }
+                secret
+            }
+            Operation::Save {
+                peer,
+                secret,
+                label,
+            } => {
+                p.finish_join(id, tx, *peer, *secret, label.clone())?;
+                selected = Some(*peer);
+                p.public()
+            }
+            Operation::Receipt { peer } => {
+                p.acknowledge(id, tx, *peer)?;
+                p.public()
+            }
+        };
+        Ok((value, selected))
+    }
+}
 enum Step {
+    Enrollment(Request),
+    Housekeeping,
     Command(Option<Command>),
     Connected(Connected),
     Status,
@@ -289,9 +409,15 @@ pub async fn run(
             }
         }
     }
-    let first = profile.pairs().first().map(|p| p.peer);
+    let first = profile
+        .pairs()
+        .iter()
+        .find(|p| !profile.blocked(p.peer))
+        .or_else(|| profile.pairs().first())
+        .map(|p| p.peer);
     let mut w = Worker {
         profile,
+        listeners: Listeners::default(),
         selected: None,
         network: None,
         live: None,
@@ -302,11 +428,23 @@ pub async fn run(
     let mut pump = time::interval(Duration::from_millis(3));
     pump.set_missed_tick_behavior(time::MissedTickBehavior::Skip);
     let mut refresh = time::interval(Duration::from_millis(90));
+    let (requests, mut enroll_events) = mpsc::channel(32);
+    let mut upkeep = time::interval(Duration::from_millis(400));
     let mut dirty = true;
     loop {
+        if w.profile.write_failed {
+            let _ = events
+                .send(Event::Fatal(
+                    "Could not save the local pairing credential. Reopen the profile to recover.",
+                ))
+                .await;
+            break;
+        }
         let busy = w.live.as_ref().is_some_and(|l| l.line.busy());
         let step = tokio::select! {
             c=commands.recv()=>Step::Command(c),
+            Some(r)=enroll_events.recv()=>Step::Enrollment(r),
+            _=upkeep.tick()=>Step::Housekeeping,
             step=network_event(&mut w.network)=>step,
             step=next_frame(&mut w.live)=>step,
             _=pump.tick(),if busy=>Step::Pump,
@@ -323,14 +461,56 @@ pub async fn run(
             dirty = false;
             continue;
         }
+        if matches!(step, Step::Housekeeping) {
+            let removed = w.profile.prune()?;
+            dirty |= removed;
+            dirty |= w.listeners.sync(
+                w.profile.enrollments(),
+                w.profile.endpoints(),
+                &w.profile.key(),
+                w.profile.label(),
+                &requests,
+            );
+            if removed {
+                if w.network.is_none() && w.selected.is_some() {
+                    w.select(w.selected)?;
+                }
+                if events
+                    .send(Event::Notice(
+                        "Invitation expired or recovery window closed.",
+                    ))
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+            continue;
+        }
         dirty = true;
         let failure = match step {
+            Step::Enrollment(r) => {
+                let result = w.enrollment_request(&r);
+                let new_peer = result.as_ref().ok().and_then(|(_, peer)| *peer);
+                let _ = r.result.send(result.ok().map(|(value, _)| value));
+                if let Some(peer) = new_peer {
+                    // Preserve an active conversation and transfer. The new contact is available in the sidebar.
+                    if w.live.is_none() || w.selected == Some(peer) {
+                        w.select(Some(peer))?;
+                    }
+                    if events
+                        .send(Event::Notice("Location paired."))
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                }
+                false
+            }
             Step::Command(None) => break,
             Step::Command(Some(cmd)) => {
                 let failed = match &cmd {
-                    Command::Confirm { .. } | Command::Inspect(_) => {
-                        "Pairing failed. Check the token, expiry and complete fingerprint."
-                    }
                     Command::Configure(..) => {
                         "Settings were refused. Check the location label and endpoint URLs."
                     }
@@ -340,7 +520,20 @@ pub async fn run(
                     } => "Could not accept the file. Choose a new destination for a fresh offer.",
                     _ => "Action could not finish. Check the connection and local profile.",
                 };
-                let outcome = w.command(cmd).await.unwrap_or(Some(Event::Notice(failed)));
+                let enrollment = matches!(
+                    cmd,
+                    Command::Invite
+                        | Command::Join { .. }
+                        | Command::PairAgain(_)
+                        | Command::CancelEnrollment(_)
+                );
+                let outcome = w.command(cmd).await.unwrap_or_else(|error| {
+                    Some(if enrollment {
+                        Event::EnrollmentNotice(error.to_string())
+                    } else {
+                        Event::Notice(failed)
+                    })
+                });
                 if let Some(event) = outcome
                     && events.send(event).await.is_err()
                 {
@@ -351,7 +544,6 @@ pub async fn run(
             Step::Connected(connection) => {
                 let peer = w.selected.context("missing channel")?;
                 ensure!(w.live.is_none(), "duplicate session");
-                w.profile.established(peer)?;
                 w.live = Some(Live {
                     epoch: Id::random(),
                     line: Conversation::new(connection.session, peer, w.profile.dir.clone()),
@@ -377,7 +569,7 @@ pub async fn run(
                 .await
                 .is_err(),
             Step::Status => false,
-            Step::Refresh => unreachable!(),
+            Step::Refresh | Step::Housekeeping => unreachable!(),
         };
         if failure && let Some(mut live) = w.live.take() {
             live.line.disconnect(&w.profile.history)?;

@@ -1,7 +1,6 @@
 use anyhow::{Context, Result, ensure};
 use std::{env, path::PathBuf};
 use tincanclub_core::{connection::Endpoints, profile::Profile};
-use tincanclub_protocol::fingerprint;
 
 /// Local development bootstrap. Both profiles must be new, or both must already exist.
 /// Manually forgotten channels stay forgotten across launcher restarts.
@@ -40,13 +39,13 @@ fn main() -> Result<()> {
         profile.configure(label, endpoints.clone())?;
     }
     if !existing && !manual {
-        let invite = studio.invite()?;
-        let (_, reply) = home.confirm(&invite, &fingerprint(studio.public()), "Studio".into())?;
-        studio.confirm(
-            &reply.context("missing pairing reply")?,
-            &fingerprint(home.public()),
-            "Home".into(),
-        )?;
+        let id = studio.issue()?;
+        let invite = studio
+            .enrollments()
+            .iter()
+            .find(|e| e.invite.id == id)
+            .context("missing local invitation")?;
+        home.join(&invite.invite.token(&studio.key()), None)?;
     }
     Ok(())
 }

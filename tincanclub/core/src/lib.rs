@@ -1,4 +1,5 @@
 pub mod connection;
+mod enrollment;
 pub mod transport;
 
 pub mod conversation;

@@ -59,6 +59,7 @@ async fn exercise(root: &Path, name: &str) -> Result<()> {
     while let Some(e) = events.recv().await {
         let v = match e {
             Event::View(v) => v,
+            Event::Notice("Location paired.") => continue,
             Event::Fatal(reason) | Event::Notice(reason) => anyhow::bail!(reason),
             _ => continue,
         };
@@ -194,7 +195,7 @@ async fn observe_signaling(
                                     let text=std::str::from_utf8(bytes)?;
                                     ensure!(!markers.iter().any(|m|text.contains(m)),"private fixture in signaling");
                                     match Wire::decode(bytes)? {
-                                        Wire::Join{..}=>{},
+                                        Wire::Join{..}|Wire::JoinEnrollment{..}=>{},
                                         Wire::Signal{..}=>{count.fetch_add(1,std::sync::atomic::Ordering::Relaxed);},
                                         _=>anyhow::bail!("unexpected client frame"),
                                     }
@@ -244,7 +245,11 @@ async fn run_pair(crash: bool) -> Result<()> {
     for name in ["studio", "home"] {
         let profile = Profile::open(&root.join(name), true)?;
         private_markers.push(profile.public().encode());
-        private_markers.push(profile.pairs()[0].secret.encode());
+        let invite = &profile.enrollments()[0].invite;
+        private_markers.push(invite.secret.encode());
+        if invite.author == profile.public() {
+            private_markers.push(invite.token(&profile.key()));
+        }
     }
     let count = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let monitor = tokio::spawn(observe_signaling(
