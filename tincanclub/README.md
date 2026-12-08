@@ -2,6 +2,8 @@
 
 TinCanClub pairs two installations for direct text chat and accepted file transfers. The local development environment runs two native Iced windows and one in-memory rendezvous process on a single Linux machine.
 
+<a href="../images/tincanclub.png"><img src="../images/tincanclub.png" alt="The Home window connected directly to Studio, with a conversation and controls to accept or decline session-notes.txt" width="640"></a>
+
 ## Run locally
 
 Use Rust 1.100 or later, Python 3 and a Wayland or X11 session. On Ubuntu the build needs a C toolchain, pkg-config, libdbus-1-dev, libwayland-dev and libxkbcommon-dev. The desktop uses the XDG file chooser, with Zenity as a fallback.

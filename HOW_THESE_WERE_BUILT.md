@@ -2,7 +2,7 @@
 
 Case studies in building software with OpenAI models
 
-> **Draft for author review — updated 5 December 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
+> **Draft for author review — updated 8 December 2026.** This account draws on the repository's specifications, architecture guides, implementation records, and verification reports. It reports their recorded results; the checks were not rerun for this document. Author notes identify missing development history to add before publication.
 
 ## What this collection is exploring
 
@@ -14,6 +14,7 @@ Each project tests a different part of software development.
 
 | Case study | Engineering focus | AI use while running the application |
 | --- | --- | --- |
+| Tin Can Club | Pairing two desktops with one shared invitation and reconnecting them for direct chat and file transfers | Pairing, messaging, and transfers run without an AI service |
 | Constellation | Keeping graph files and database projections editable in one native workbench | Optional OpenAI assistant queries local graph tools and displays matching entities |
 | Same Spot | Keeping a reference photo, live camera preview, and saved shot in the same frame | Capture and comparison run on the device. The two sample images were generated in advance. |
 | Wyang | Animating a still photograph and keeping it playing behind desktop icons on macOS and GNOME | Optional OpenAI image edits create still variations. Animation runs locally. |
@@ -26,6 +27,12 @@ Each project tests a different part of software development.
 | Assemblavatar | Generating executable modelling code, inspecting rendered results, and managing refinement | GPT-6 Astra generates and evaluates models; handwritten examples and manual source builds work without an API key |
 
 The repository presents these applications as demonstrations of GPT6-assisted software development. Exact development-model attribution, original prompts, elapsed effort, and the division of human and agent work still need to be supplied for Digital Logic Laboratory, NotAVirus, and Assemblavatar. Assemblavatar's documented runtime model is a separate fact from the models used to build the application.
+
+## Tin Can Club
+
+The invitation flow began with a practical question. If each desktop already has an identity key, what do two people actually need to exchange? The Rust client registers its availability with a rendezvous server automatically. The inviter shares one single-use secret through a private channel. The recipient can paste it even while the inviter is away. When both are online, the clients finish pairing and remember each other. [Invitation and connection specification](./tincanclub/specs/002-spec-simplify-invitation-and-connection.md)
+
+The rendezvous server helps the clients find each other. Chat and file contents travel directly over WebRTC. One acceptance test stops the server during an established conversation and checks that another message reaches the peer. A separate transfer test checks that the receiver can save a file and acknowledge it while chat continues. [Local acceptance record](./tincanclub/ACCEPTANCE.md) · [Run the two-window demo](./tincanclub/README.md#run-locally)
 
 ## Constellation
 
